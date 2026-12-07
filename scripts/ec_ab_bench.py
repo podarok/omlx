@@ -16,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-TOOL_REV = "1"
+TOOL_REV = "2"
 REPO = Path(__file__).resolve().parents[1]
 TOOL = {"type": "function", "function": {
     "name": "page", "description": "Read one public web page as plain text.",
@@ -119,6 +119,7 @@ class Probe:
         self.chat("prefix_hit", [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: what product is it about?"}], 300)
         self.chat("reply_resume", first_q + [{"role": "assistant", "content": reply},
                                              {"role": "user", "content": "Now name one more topic."}], 300)
+        self.chat("long_ctx_generation", [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: summarise the text above in 400 words."}], 900)
         self.chat("generation", [sys_msg, {"role": "user", "content": "Write 400 words about how a lead-acid battery ages."}], 900)
         self.chat("tool_call", [sys_msg, {"role": "user", "content": "Read https://example.org/ with the tool."}], 600, [TOOL])
         self.log("result", tool_rev=TOOL_REV, control_ok=control_ok,
