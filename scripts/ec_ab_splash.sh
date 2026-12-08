@@ -1,6 +1,7 @@
 #!/bin/bash
 # One A/B arm on Splash: the oMLX production config of Qwen4 + DFlash2 mapped to `splash serve` flags.
 #   ec_ab_splash.sh <label> [extra splash flags...]
+#   Other build: EC_NAME=<served name> EC_MODEL_DIR=<GGUF file, or GGUF/MLX folder>
 # Needs: oMLX stopped (memory), `splash` on PATH. Leaves ~/.omlx-ec/base-<label>/logs/.
 #
 # oMLX setting (~/.omlx)                          -> Splash flag
@@ -21,7 +22,8 @@ set -u
 LABEL=$1; shift
 R=$HOME/.omlx-ec
 MODELS=$HOME/.omlx/models
-NAME=Qwen4-35B-A3B-oQ2.5e-mtp
+NAME=${EC_NAME:-Qwen4-35B-A3B-oQ2.5e-mtp}
+MODEL_DIR=${EC_MODEL_DIR:-$MODELS/mlx-community/$NAME}
 PORT=8001
 BASE=$R/base-$LABEL
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +33,7 @@ rm -rf "$BASE"; mkdir -p "$BASE/logs" "$BASE/cache"; echo '{}' > "$BASE/settings
 
 MEM=()
 if [ -n "${SPLASH_MAX_MEMORY:-}" ]; then MEM=(--max-memory "$SPLASH_MAX_MEMORY"); fi
-splash serve --model "local/$NAME" --model-dir "$MODELS/mlx-community/$NAME" \
+splash serve --model "local/$NAME" --model-dir "$MODEL_DIR" \
   --draft-model "$MODELS/RadixArk/Qwen4-35B-A3B-Dflash2" --offline --port $PORT \
   --max-context "${SPLASH_MAX_CONTEXT:-256K}" ${MEM[@]+"${MEM[@]}"} \
   --persistent-cache --cache-dir "$BASE/cache" --max-cache-disk 12G \
