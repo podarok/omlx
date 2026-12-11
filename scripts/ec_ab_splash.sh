@@ -2,6 +2,7 @@
 # One A/B arm on Splash: the oMLX production config of Qwen4 + DFlash2 mapped to `splash serve` flags.
 #   ec_ab_splash.sh <label> [extra splash flags...]
 #   Other build: EC_NAME=<served name> EC_MODEL_DIR=<GGUF file, or GGUF/MLX folder>
+#   Other Splash: EC_SPLASH=<path to a splash launcher>; other draft: EC_DRAFT=<folder>
 # Needs: oMLX stopped (memory), `splash` on PATH. Leaves ~/.omlx-ec/base-<label>/logs/.
 #
 # oMLX setting (~/.omlx)                          -> Splash flag
@@ -33,21 +34,24 @@ rm -rf "$BASE"; mkdir -p "$BASE/logs" "$BASE/cache"; echo '{}' > "$BASE/settings
 
 MEM=()
 if [ -n "${SPLASH_MAX_MEMORY:-}" ]; then MEM=(--max-memory "$SPLASH_MAX_MEMORY"); fi
-splash serve --model "local/$NAME" --model-dir "$MODEL_DIR" \
-  --draft-model "$MODELS/RadixArk/Qwen4-35B-A3B-Dflash2" --offline --port $PORT \
+SPLASH=${EC_SPLASH:-splash}
+DRAFT=${EC_DRAFT:-$MODELS/incoai/Qwen4-35B-A3B-DFlash2}
+"$SPLASH" serve --model "local/$NAME" --model-dir "$MODEL_DIR" \
+  --draft-model "$DRAFT" --offline --port $PORT \
   --max-context "${SPLASH_MAX_CONTEXT:-256K}" ${MEM[@]+"${MEM[@]}"} \
   --persistent-cache --cache-dir "$BASE/cache" --max-cache-disk 12G \
-  --idle-release off --max-concurrent-requests 2 --served-model-name "$NAME" --no-webui "$@" \
+  --idle-release off --max-concurrent-requests "${EC_CONCURRENT:-2}" --served-model-name "$NAME" --no-webui "$@" \
   > "$BASE/logs/server.log" 2>&1 &
+SRV=$!
 
 for _ in $(seq 1 240); do
   curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/ready 2>/dev/null | grep -q 200 && break
-  pgrep -f "splash/(libexec|1\.)" >/dev/null || break
+  kill -0 "$SRV" 2>/dev/null || break
   sleep 5
 done
 PID=$(pgrep -f "engine/splash serve-native" | head -1)
 if [ -z "$PID" ]; then echo "splash did not start"; tail -15 "$BASE/logs/server.log"; exit 1; fi
-echo "label=$LABEL engine=splash $(splash --version 2>&1 | head -1) pid=$PID flags=$*"
+echo "label=$LABEL engine=$SPLASH $("$SPLASH" --version 2>&1 | head -1) pid=$PID flags=$*"
 grep -i -E "context|memory|plan|ple|expert|draft|kv" "$BASE/logs/server.log" | head -12 | cut -c1-220
 
 ( while kill -0 "$PID" 2>/dev/null; do
@@ -55,7 +59,7 @@ grep -i -E "context|memory|plan|ple|expert|draft|kv" "$BASE/logs/server.log" | h
   done ) &
 
 python3 -I "$HERE/ec_ab_bench.py" --base-path "$BASE" --port $PORT --model "local/$NAME" --label "$LABEL" \
-  --chars "${CHARS:-110000}" > "$BASE/logs/bench.json" 2> "$BASE/logs/bench.err"
+  --chars "${CHARS:-110000}" --long-chars "${LONG_CHARS:-0}" --streams "${STREAMS:-0}" > "$BASE/logs/bench.json" 2> "$BASE/logs/bench.err"
 RC=$?
 pkill -TERM -f "server.server .*Splash/models"; for _ in $(seq 1 15); do pgrep -f "serve-native" >/dev/null || break; sleep 2; done
 pgrep -f "serve-native" >/dev/null && { echo "splash did not stop"; exit 1; }

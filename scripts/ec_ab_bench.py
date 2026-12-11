@@ -12,11 +12,12 @@ The control must answer OK; if it does not, the numbers are not results (exit 1)
 import argparse
 import json
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
 
-TOOL_REV = "2"
+TOOL_REV = "5"
 REPO = Path(__file__).resolve().parents[1]
 TOOL = {"type": "function", "function": {
     "name": "page", "description": "Read one public web page as plain text.",
@@ -41,7 +42,7 @@ def find_key(node):
 
 
 def long_text(chars):
-    """Deterministic public text: the repo's own docs, in sorted order."""
+    """Deterministic public text: the repo's own docs in sorted order, then its Python sources when the docs run out."""
     out, size = [], 0
     for f in sorted(REPO.glob("docs/**/*.md")) + sorted(REPO.glob("*.md")):
         t = f.read_text(errors="replace")
@@ -49,7 +50,21 @@ def long_text(chars):
         size += len(t)
         if size >= chars:
             break
+    if size < chars:
+        out.append(code_text(0, chars - size))
     return "\n\n".join(out)[:chars]
+
+
+def code_text(start, chars):
+    """Deterministic non-repeating text for the long mode: the repo's own Python sources, in sorted order."""
+    out, size = [], 0
+    for f in sorted((REPO / "omlx").rglob("*.py")):
+        t = f.read_text(errors="replace")
+        out.append(t)
+        size += len(t)
+        if size >= start + chars:
+            break
+    return "\n\n".join(out)[start:start + chars]
 
 
 class Probe:
@@ -108,12 +123,65 @@ class Probe:
         self.log("phase_end", phase=name, **{k: v for k, v in row.items() if k != "tool_calls"}, calls=len([c for c in calls if c]))
         return "".join(text)
 
+    def pair(self, name, a, b, max_tokens):
+        """Two requests at once, as the two loops send them: rows <name>_a and <name>_b."""
+        ts = [threading.Thread(target=self.chat, args=(f"{name}_{k}", m, max_tokens)) for k, m in (("a", a), ("b", b))]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+
+    def run_streams(self, sys_msg, control_ok):
+        """Streams mode: --streams N different prompts of --chars each, prefilled together, then generation with
+        1, 2, … N of them at once (rows gen<k>_<i>): the total tok/s by number of streams."""
+        n, c = self.args.streams, self.args.chars
+        docs = [code_text(i * c, c) for i in range(n)]
+        ask = lambda doc, q: [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: " + q}]
+
+        def group(name, k, q, max_tokens):
+            ts = [threading.Thread(target=self.chat, args=(f"{name}_{i}", ask(docs[i], q), max_tokens)) for i in range(k)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+
+        group("prefill", n, "name three modules of the code above.", 100)
+        for k in range(1, n + 1):
+            group(f"gen{k}", k, f"explain in 300 words what the code above does, attempt {k}.", 600)
+            rows = [self.rows[f"gen{k}_{i}"] for i in range(k)]
+            self.log("streams", streams=k, total_tok_s=round(sum(r["gen_tok_s"] or 0 for r in rows), 1),
+                     per_stream=round(sum(r["gen_tok_s"] or 0 for r in rows) / k, 1),
+                     first_token_s=max(r["first_token_s"] for r in rows))
+        self.log("result", tool_rev=TOOL_REV, control_ok=control_ok, mode="streams")
+        print(json.dumps(dict(label=self.args.label, tool_rev=TOOL_REV, control_ok=control_ok, rows=self.rows), indent=1))
+        return 0 if control_ok else 1
+
+    def run_long(self, sys_msg, control_ok):
+        """Long mode: a cold prefill of --long-chars (about 145K tokens), then two streams at once, one of them
+        grown to twice that (about 290K tokens), first with their prefill, then generation only."""
+        n = self.args.long_chars
+        ask = lambda doc, q: [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: " + q}]
+        a1, a2, b = code_text(0, n), code_text(0, 2 * n), code_text(3 * n, n)
+        self.chat("prefill_1x", ask(a1, "name three modules of the code above."), 200)
+        self.chat("gen_1x", ask(a1, "explain in 300 words what the code above does."), 600)
+        self.pair("two_prefill", ask(a2, "name three modules of the code above."),
+                  ask(b, "name three modules of the code above."), 200)
+        self.pair("two_gen", ask(a2, "explain in 300 words what the code above does."),
+                  ask(b, "explain in 300 words what the code above does."), 600)
+        self.log("result", tool_rev=TOOL_REV, control_ok=control_ok, mode="long")
+        print(json.dumps(dict(label=self.args.label, tool_rev=TOOL_REV, control_ok=control_ok, rows=self.rows), indent=1))
+        return 0 if control_ok else 1
+
     def run(self):
-        doc = long_text(self.args.chars)
         sys_msg = {"role": "system", "content": "You answer briefly and exactly."}
         answer = self.chat("control", [sys_msg, {"role": "user", "content": "Reply with exactly: OK"}], 400)
         control_ok = "OK" in answer
         self.log("gate", control="answers OK", passed=control_ok)
+        if self.args.long_chars:
+            return self.run_long(sys_msg, control_ok)
+        if self.args.streams:
+            return self.run_streams(sys_msg, control_ok)
+        doc = long_text(self.args.chars)
         first_q = [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: name three topics of the text above."}]
         reply = self.chat("cold_long", first_q, 500)
         self.chat("prefix_hit", [sys_msg, {"role": "user", "content": doc + "\n\nQuestion: what product is it about?"}], 300)
@@ -135,6 +203,8 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--chars", type=int, default=110000)
+    ap.add_argument("--long-chars", type=int, default=0, help="long mode: characters of the 1x prompt (two streams)")
+    ap.add_argument("--streams", type=int, default=0, help="streams mode: generation with 1..N requests at once")
     return Probe(ap.parse_args()).run()
 
 
