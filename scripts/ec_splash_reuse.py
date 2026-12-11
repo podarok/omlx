@@ -31,6 +31,28 @@ def parse(line):
     return m.group(1), n(m.group(2)), n(m.group(3)), n(m.group(4)), float(m.group(5))
 
 
+TPS = re.compile(r"^(\d\d:\d\d:\d\d) Done · .* output ([\d,]+) · .*? ([\d.]+) tok/s")
+STARTED = re.compile(r"^(\d\d:\d\d:\d\d) Started · request \d+ · input ([\d,]+) · cached ([\d,]+) · reuse ended: (.*?) · ")
+PAST = re.compile(r"KV matched ([\d,]+) tokens past the last state")
+
+
+def reuse_ends(lines, a, b, min_input):
+    """Why reuse ended, and how far cached KV reached past the state a request resumed at."""
+    n = lambda s: int(s.replace(",", ""))
+    reasons, past, fresh = {}, [], 0
+    for line in lines:
+        m = STARTED.match(line)
+        if not m or not (a <= m.group(1) <= b) or n(m.group(2)) < min_input:
+            continue
+        fresh += n(m.group(2)) - n(m.group(3))
+        p = PAST.search(m.group(4))
+        key = "kv_past_state" if p else re.sub(r"[\d,]+", "N", m.group(4)).replace(" ", "_")
+        reasons[key] = reasons.get(key, 0) + 1
+        if p:
+            past.append(n(p.group(1)))
+    return reasons, sorted(past), fresh
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--log", required=True, type=pathlib.Path)
@@ -42,16 +64,34 @@ def main():
     if parse("15:27:01 Done · request 548 · input 48,147 · cached 48,128 · output 211 · TTFT 0.1s · 30.7 tok/s") != want:
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
-    rows = [r for r in map(parse, args.log.read_text(errors="replace").splitlines()) if r]
+    lines = args.log.read_text(errors="replace").splitlines()
+    probe = ["10:00:00 Started · request 2 · input 8,978 · cached 8,672 · reuse ended: KV matched 1,032 tokens past the last state · effort absent"]
+    if reuse_ends(probe, "00:00:00", "23:59:59", 0) != ({"kv_past_state": 1}, [1032], 306):
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
+    rows = [r for r in map(parse, lines) if r]
     for spec in args.window:
         label, span = spec.split("=")
         a, b = span.split("-")
+        reasons, past, fresh = reuse_ends(lines, a, b, args.min_input)
+        if past:
+            q = lambda f: past[min(len(past) - 1, int(f * len(past)))]
+            log(event="reuse_end", label=label, started=sum(reasons.values()), fresh_tokens=fresh,
+                past_requests=len(past), past_sum=sum(past), past_share_of_fresh=round(sum(past) / max(fresh, 1), 3),
+                past_median=q(0.5), past_p90=q(0.9), past_max=past[-1],
+                past_le_32=sum(p <= 32 for p in past), past_gt_256=sum(p > 256 for p in past),
+                **{"n_" + k: v for k, v in sorted(reasons.items())})
         sel = [r for r in rows if a <= r[0] <= b and r[1] >= args.min_input]
         if not sel:
             log(event="window", label=label, requests=0)
             continue
         fresh = [r[1] - r[2] for r in sel]
         ttft = [r[4] for r in sel]
+        tps = sorted(float(m.group(3)) for m in map(TPS.search, lines)
+                     if m and a <= m.group(1) <= b and int(m.group(2).replace(",", "")) >= 100)
+        if tps:
+            log(event="speed", label=label, requests_out_ge_100=len(tps), tps_median=tps[len(tps) // 2],
+                tps_p10=tps[len(tps) // 10], tps_p90=tps[len(tps) * 9 // 10], output_tokens=sum(r[3] for r in sel))
         log(event="window", label=label, span=span, requests=len(sel),
             input_median=int(statistics.median(r[1] for r in sel)),
             fresh_median=int(statistics.median(fresh)), fresh_mean=int(statistics.mean(fresh)),
