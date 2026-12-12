@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_NUMERIC=C  # uk_UA reads "15.2" as 15 in awk and prints 15,2
 # Cold prefill of the loaded Splash model through oMLX: ec_cold_prefill.sh <arm> <runs> [model]
 # Each run sends an 8K and a 48K prompt whose first line is unique, so nothing comes from the cache.
 # Control: each prompt asks for a value that is in it (497); a wrong answer marks the run invalid.

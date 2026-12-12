@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_NUMERIC=C  # uk_UA reads "15.2" as 15 in awk and prints 15,2
 # Switch the Splash build oMLX serves Gemma with: ec_splash_switch.sh <dir name under /var/www holding ./splash>.
 # Pause the queues first; a switch ends every running request.
 # Needs an admin session file (POST /admin/api/login with a cookie jar) at ~/.omlx/ec_admin.jar.

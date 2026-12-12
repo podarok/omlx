@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_NUMERIC=C  # uk_UA reads "15.2" as 15 in awk and prints 15,2
 # One A/B arm on Splash: the oMLX production config of Qwen4 + DFlash2 mapped to `splash serve` flags.
 #   ec_ab_splash.sh <label> [extra splash flags...]
 #   Other build: EC_NAME=<served name> EC_MODEL_DIR=<GGUF file, or GGUF/MLX folder>

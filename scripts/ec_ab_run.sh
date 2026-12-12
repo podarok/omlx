@@ -1,4 +1,5 @@
 #!/bin/bash
+export LC_NUMERIC=C  # uk_UA reads "15.2" as 15 in awk and prints 15,2
 # One A/B arm: start a private oMLX server (stock app code or the fork run tree), run ec_ab_bench.py, stop it.
 #   ec_ab_run.sh <label> <stock|fork> [kv-off]
 # Needs: the production model unloaded (memory), ~/.omlx-ec/pkg built from the app package + this branch.
