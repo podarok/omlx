@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "1"
+TOOL_REV = "2"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -53,6 +53,15 @@ def reuse_ends(lines, a, b, min_input):
     return reasons, sorted(past), fresh
 
 
+def head_rereads(lines, a, b, head_max=8000, lo=3000, hi=16000):
+    """Requests early in a conversation that resumed at the shared head and read a prompt-sized part anew."""
+    n = lambda s: int(s.replace(",", ""))
+    hits = [n(m.group(2)) - n(m.group(3)) for m in map(STARTED.match, lines)
+            if m and a <= m.group(1) <= b and n(m.group(3)) <= head_max and n(m.group(2)) <= hi
+            and n(m.group(2)) - n(m.group(3)) >= lo]
+    return len(hits), sum(hits)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--log", required=True, type=pathlib.Path)
@@ -69,11 +78,24 @@ def main():
     if reuse_ends(probe, "00:00:00", "23:59:59", 0) != ({"kv_past_state": 1}, [1032], 306):
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
+    probe = ["10:00:00 Started · request 3 · input 11,020 · cached 7,200 · reuse ended: prompt parts from the cache at 7,200 · effort low",
+             "10:00:05 Started · request 4 · input 11,300 · cached 11,008 · reuse ended: prompt parts from the cache at 11,008 · effort low"]
+    if head_rereads(probe, "00:00:00", "23:59:59") != (1, 3820):
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
     rows = [r for r in map(parse, lines) if r]
     for spec in args.window:
         label, span = spec.split("=")
         a, b = span.split("-")
         reasons, past, fresh = reuse_ends(lines, a, b, args.min_input)
+        hr_n, hr_tokens = head_rereads(lines, a, b)
+        log(event="head_reread", label=label, requests=hr_n, tokens=hr_tokens,
+            share_of_fresh=round(hr_tokens / max(fresh, 1), 3))
+        big = [int(m.group(2).replace(",", "")) - int(m.group(3).replace(",", "")) for m in map(STARTED.match, lines)
+               if m and a <= m.group(1) <= b and int(m.group(3).replace(",", "")) > 8000]
+        big = [f for f in big if f > 4096]
+        log(event="big_append", label=label, requests=len(big), tokens=sum(big),
+            share_of_fresh=round(sum(big) / max(fresh, 1), 3), largest=max(big, default=0))
         if past:
             q = lambda f: past[min(len(past) - 1, int(f * len(past)))]
             log(event="reuse_end", label=label, started=sum(reasons.values()), fresh_tokens=fresh,
