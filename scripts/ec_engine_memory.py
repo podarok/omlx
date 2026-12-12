@@ -11,11 +11,12 @@ Logs logfmt to stdout and ~/.omlx/logs/ec_engine_memory.log. Stdlib only.
 import argparse
 import pathlib
 import re
+import signal
 import statistics
 import subprocess
 import time
 
-TOOL_REV = "1"
+TOOL_REV = "2"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_engine_memory.log"
 UNIT = {"K": 1 / 1024, "M": 1.0, "G": 1024.0, "T": 1024.0 * 1024}
 
@@ -77,6 +78,8 @@ def main():
     by = {}
     end = time.time() + 60 * args.minutes
     n = 0
+    # a background job of a non-interactive shell ignores SIGINT, so the A/B tool stops us with SIGTERM
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         while time.time() < end:
             pid, build = engine()
