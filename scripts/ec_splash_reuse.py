@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "2"
+TOOL_REV = "3"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -62,6 +62,31 @@ def head_rereads(lines, a, b, head_max=8000, lo=3000, hi=16000):
     return len(hits), sum(hits)
 
 
+MTP = re.compile(r"^(\d\d:\d\d:\d\d) MTP · request \d+ · drafted ([\d,]+) · verified ([\d,]+) · accepted ([\d,]+) "
+                 r"\(by depth ([\d/]+)\) · replaced ([\d,]+) · not drafted ([\d,]+).*drafter ([\d.]+) ms")
+DECODE = re.compile(r"^(\d\d:\d\d:\d\d) Done · .* output ([\d,]+) · .* ([\d.]+) tok/s · ([\d.]+) tok/cycle")
+
+
+def mtp(lines, a, b):
+    """The drafter's counters summed over a window, and the decode time and cycles of the same window."""
+    n = lambda s: int(s.replace(",", ""))
+    out = {"requests": 0, "drafted": 0, "verified": 0, "accepted": 0, "replaced": 0, "not_drafted": 0,
+           "drafter_s": 0.0, "by_depth": [], "decode_s": 0.0, "cycles": 0.0, "output": 0}
+    for line in lines:
+        if (m := MTP.match(line)) and a <= m.group(1) <= b:
+            out["requests"] += 1
+            for key, g in (("drafted", 2), ("verified", 3), ("accepted", 4), ("replaced", 6), ("not_drafted", 7)):
+                out[key] += n(m.group(g))
+            depth = [int(x) for x in m.group(5).split("/")]
+            out["by_depth"] = [x + y for x, y in zip(out["by_depth"] or [0] * len(depth), depth)]
+            out["drafter_s"] += float(m.group(8)) / 1000
+        elif (m := DECODE.match(line)) and a <= m.group(1) <= b and float(m.group(3)) > 0:
+            out["output"] += n(m.group(2))
+            out["decode_s"] += n(m.group(2)) / float(m.group(3))
+            out["cycles"] += n(m.group(2)) / float(m.group(4))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--log", required=True, type=pathlib.Path)
@@ -83,10 +108,26 @@ def main():
     if head_rereads(probe, "00:00:00", "23:59:59") != (1, 3820):
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
+    probe = ["10:00:01 MTP · request 9 · drafted 86 · verified 40 · accepted 57 (by depth 27/18/12/0) · replaced 46 · "
+             "not drafted 0 (constrained prefill 0, first cycle 0, other 0) · drafter 1021.9 ms, 11.88 ms/chain",
+             "10:00:02 Done · request 9 · input 9 · cached 0 · output 200 · tools 1 · TTFT 0.1s · 40.0 tok/s · 2.5 tok/cycle"]
+    got = mtp(probe, "00:00:00", "23:59:59")
+    if (got["accepted"], got["by_depth"], round(got["drafter_s"], 1), got["decode_s"], got["cycles"]) != (57, [27, 18, 12, 0], 1.0, 5.0, 80.0):
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
     rows = [r for r in map(parse, lines) if r]
     for spec in args.window:
         label, span = spec.split("=")
         a, b = span.split("-")
+        d = mtp(lines, a, b)
+        if d["requests"]:
+            log(event="mtp", label=label, requests=d["requests"], drafted=d["drafted"], verified=d["verified"],
+                accepted=d["accepted"], by_depth="/".join(map(str, d["by_depth"])), replaced=d["replaced"],
+                not_drafted=d["not_drafted"], drafter_s=round(d["drafter_s"]), decode_s=round(d["decode_s"]),
+                drafter_share=round(d["drafter_s"] / max(d["decode_s"], 1), 3), output=d["output"],
+                cycles=round(d["cycles"]), tok_per_cycle=round(d["output"] / max(d["cycles"], 1), 2),
+                ms_per_cycle=round(1000 * d["decode_s"] / max(d["cycles"], 1), 1),
+                accepted_per_chain=round(d["accepted"] / max(d["drafted"], 1), 2))
         reasons, past, fresh = reuse_ends(lines, a, b, args.min_input)
         hr_n, hr_tokens = head_rereads(lines, a, b)
         log(event="head_reread", label=label, requests=hr_n, tokens=hr_tokens,
