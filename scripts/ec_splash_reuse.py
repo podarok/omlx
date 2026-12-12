@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "4"
+TOOL_REV = "5"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -68,6 +68,24 @@ DECODE = re.compile(r"^(\d\d:\d\d:\d\d) Done · .* output ([\d,]+) · .* ([\d.]+
 ERR = re.compile(r"^(\d\d:\d\d:\d\d) (?:Error · (?:request \d+ · )?|Engine failed)(.*)")
 
 
+OWN = re.compile(r"^(\d\d:\d\d:\d\d) TTFT of request \d+: [\d.]+ ms: own prefill ([\d.]+)")
+
+
+def secs(t):
+    h, m, s = map(int, t.split(":"))
+    return 3600 * h + 60 * m + s
+
+
+def warmth(lines, rows, a, b, min_input, warm_share):
+    """Is the prompt cache full in a window? Speed numbers compare only between warm windows (owner, 2026-12-12).
+    cached_share: cached / input tokens of requests >= min_input; prefill_share: own prefill seconds / window seconds."""
+    sel = [r for r in rows if a <= r[0] <= b and r[1] >= min_input]
+    cs = round(sum(r[2] for r in sel) / max(sum(r[1] for r in sel), 1), 4)
+    own = sum(float(m.group(2)) for m in map(OWN.match, lines) if m and a <= m.group(1) <= b) / 1000
+    ps = round(own / max(secs(b) - secs(a), 1), 3)
+    return ("warm" if sel and cs >= warm_share else "cold"), cs, ps
+
+
 def errors(lines, a, b):
     """Error and Engine failed lines of a window, counted by kind (numbers folded to N)."""
     kinds = {}
@@ -103,6 +121,8 @@ def main():
     ap.add_argument("--log", required=True, type=pathlib.Path)
     ap.add_argument("--window", action="append", required=True, help="label=HH:MM:SS-HH:MM:SS, repeatable")
     ap.add_argument("--min-input", type=int, default=2000, help="skip short requests (titles, probes)")
+    ap.add_argument("--warm-share", type=float, default=0.97,
+                    help="a window is warm when this share of its input tokens came from the cache")
     args = ap.parse_args()
     log(event="phase_start", tool_rev=TOOL_REV, log=args.log.name)
     want = ("15:27:01", 48147, 48128, 211, 0.1)
@@ -131,6 +151,13 @@ def main():
     if errors(probe, "00:00:00", "23:59:59") != {"target logits had no selectable token: N NaN": 2, "engine_failed": 1}:
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
+    probe = ["10:00:00 TTFT of request 1: 500.0 ms: own prefill 400.0, claim wait 0",
+             "10:00:10 Done · request 1 · input 10,000 · cached 9,800 · output 50 · TTFT 0.5s · 40.0 tok/s",
+             "10:00:20 Done · request 2 · input 10,000 · cached 9,000 · output 50 · TTFT 0.5s · 40.0 tok/s"]
+    if warmth(probe, [parse(x) for x in probe if parse(x)], "10:00:00", "10:00:20", 2000, 0.97) != ("cold", 0.94, 0.02) \
+            or warmth(probe, [parse(probe[1])], "10:00:00", "10:00:10", 2000, 0.97)[0] != "warm":
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
     rows = [r for r in map(parse, lines) if r]
     for spec in args.window:
         label, span = spec.split("=")
@@ -138,9 +165,11 @@ def main():
         kinds = errors(lines, a, b)
         log(event="errors", label=label, total=sum(kinds.values()),
             kinds="|".join(f"{k}={v}" for k, v in sorted(kinds.items())) or "none")
+        cache, cs, ps = warmth(lines, rows, a, b, args.min_input, args.warm_share)
+        log(event="cache", label=label, cache=cache, cached_share=cs, prefill_share=ps)
         d = mtp(lines, a, b)
         if d["requests"]:
-            log(event="mtp", label=label, requests=d["requests"], drafted=d["drafted"], verified=d["verified"],
+            log(event="mtp", label=label, cache=cache, requests=d["requests"], drafted=d["drafted"], verified=d["verified"],
                 accepted=d["accepted"], by_depth="/".join(map(str, d["by_depth"])), replaced=d["replaced"],
                 not_drafted=d["not_drafted"], drafter_s=round(d["drafter_s"]), decode_s=round(d["decode_s"]),
                 drafter_share=round(d["drafter_s"] / max(d["decode_s"], 1), 3), output=d["output"],
@@ -172,7 +201,7 @@ def main():
         tps = sorted(float(m.group(3)) for m in map(TPS.search, lines)
                      if m and a <= m.group(1) <= b and int(m.group(2).replace(",", "")) >= 100)
         if tps:
-            log(event="speed", label=label, requests_out_ge_100=len(tps), tps_median=tps[len(tps) // 2],
+            log(event="speed", label=label, cache=cache, requests_out_ge_100=len(tps), tps_median=tps[len(tps) // 2],
                 tps_p10=tps[len(tps) // 10], tps_p90=tps[len(tps) * 9 // 10], output_tokens=sum(r[3] for r in sel))
         log(event="window", label=label, span=span, requests=len(sel),
             input_median=int(statistics.median(r[1] for r in sel)),
