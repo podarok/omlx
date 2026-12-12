@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "5"
+TOOL_REV = "6"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -121,7 +121,7 @@ def main():
     ap.add_argument("--log", required=True, type=pathlib.Path)
     ap.add_argument("--window", action="append", required=True, help="label=HH:MM:SS-HH:MM:SS, repeatable")
     ap.add_argument("--min-input", type=int, default=2000, help="skip short requests (titles, probes)")
-    ap.add_argument("--warm-share", type=float, default=0.97,
+    ap.add_argument("--warm-share", type=float, default=0.90,  # owner, 2026-12-12: above 90 % is warm
                     help="a window is warm when this share of its input tokens came from the cache")
     args = ap.parse_args()
     log(event="phase_start", tool_rev=TOOL_REV, log=args.log.name)
