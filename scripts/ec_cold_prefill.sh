@@ -29,4 +29,6 @@ ask() { # size-label lines record
 }
 log "event=phase_start tool_rev=$TOOL_REV arm=$ARM runs=$RUNS model=$M"
 r=1; while [ $r -le $RUNS ]; do ask 8k 260 137; ask 48k 1480 1337; r=$((r+1)); done
+# EC_BIG=1: one more prompt of about 146K tokens (5,600 records, the value asked is deep in it), about 9 minutes.
+[ -n "${EC_BIG:-}" ] && { r=big; ask 146k 5600 5117; }
 log "event=phase_end tool_rev=$TOOL_REV arm=$ARM"

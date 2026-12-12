@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "3"
+TOOL_REV = "4"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -65,6 +65,17 @@ def head_rereads(lines, a, b, head_max=8000, lo=3000, hi=16000):
 MTP = re.compile(r"^(\d\d:\d\d:\d\d) MTP · request \d+ · drafted ([\d,]+) · verified ([\d,]+) · accepted ([\d,]+) "
                  r"\(by depth ([\d/]+)\) · replaced ([\d,]+) · not drafted ([\d,]+).*drafter ([\d.]+) ms")
 DECODE = re.compile(r"^(\d\d:\d\d:\d\d) Done · .* output ([\d,]+) · .* ([\d.]+) tok/s · ([\d.]+) tok/cycle")
+ERR = re.compile(r"^(\d\d:\d\d:\d\d) (?:Error · (?:request \d+ · )?|Engine failed)(.*)")
+
+
+def errors(lines, a, b):
+    """Error and Engine failed lines of a window, counted by kind (numbers folded to N)."""
+    kinds = {}
+    for m in map(ERR.search, lines):
+        if m and a <= m.group(1) <= b:
+            k = re.sub(r"\d+", "N", m.group(2).strip())[:70] or "engine_failed"
+            kinds[k] = kinds.get(k, 0) + 1
+    return kinds
 
 
 def mtp(lines, a, b):
@@ -115,10 +126,18 @@ def main():
     if (got["accepted"], got["by_depth"], round(got["drafter_s"], 1), got["decode_s"], got["cycles"]) != (57, [27, 18, 12, 0], 1.0, 5.0, 80.0):
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
+    probe = ["10:00:00 Error · request 7 · target logits had no selectable token: 3 NaN", "10:00:01 Engine failed",
+             "10:00:02 Error · request 8 · target logits had no selectable token: 5 NaN", "10:00:03 Done · request 9"]
+    if errors(probe, "00:00:00", "23:59:59") != {"target logits had no selectable token: N NaN": 2, "engine_failed": 1}:
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
     rows = [r for r in map(parse, lines) if r]
     for spec in args.window:
         label, span = spec.split("=")
         a, b = span.split("-")
+        kinds = errors(lines, a, b)
+        log(event="errors", label=label, total=sum(kinds.values()),
+            kinds="|".join(f"{k}={v}" for k, v in sorted(kinds.items())) or "none")
         d = mtp(lines, a, b)
         if d["requests"]:
             log(event="mtp", label=label, requests=d["requests"], drafted=d["drafted"], verified=d["verified"],
