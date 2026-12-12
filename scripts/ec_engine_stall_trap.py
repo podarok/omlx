@@ -89,8 +89,12 @@ def main():
         elif armed and live:
             pid = engine_pid()
             path = args.out / time.strftime("engine-%Y%m%d-%H%M%S.sample.txt")
-            rc = subprocess.run(["sample", pid, "5", "-file", str(path)], capture_output=True).returncode if pid else -1
-            log(event="stall", silent_s=int(age), in_flight=len(live), pid=pid or "none", sample=path, exit=rc)
+            rc = subprocess.run(["sample", pid, "2", "-file", str(path)], capture_output=True).returncode if pid else -1
+            # A long reply is silent in the log too (the first run caught a 947-token reply): most samples are of
+            # a healthy engine. The one that matters is followed by "Engine failed" in the engine log.
+            for old in sorted(args.out.glob("engine-*.sample.txt"))[:-20]:
+                old.unlink()
+            log(event="silent", silent_s=int(age), in_flight=len(live), pid=pid or "none", sample=path, exit=rc)
             armed = False
         if time.time() - last_beat > 600:
             last_beat = time.time()
