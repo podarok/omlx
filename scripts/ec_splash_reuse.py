@@ -10,7 +10,7 @@ import re
 import statistics
 import time
 
-TOOL_REV = "6"
+TOOL_REV = "7"
 LOG = pathlib.Path.home() / ".omlx/logs/ec_splash_reuse.log"
 DONE = re.compile(r"^(\d\d:\d\d:\d\d) Done · request \d+ · input ([\d,]+) · cached ([\d,]+) · output ([\d,]+).*?TTFT ([\d.]+)s")
 
@@ -62,8 +62,13 @@ def head_rereads(lines, a, b, head_max=8000, lo=3000, hi=16000):
     return len(hits), sum(hits)
 
 
-MTP = re.compile(r"^(\d\d:\d\d:\d\d) MTP · request \d+ · drafted ([\d,]+) · verified ([\d,]+) · accepted ([\d,]+) "
-                 r"\(by depth ([\d/]+)\) · replaced ([\d,]+) · not drafted ([\d,]+).*drafter ([\d.]+) ms")
+# Two formats: up to next15 "drafted N · ... · replaced N · not drafted N (...) · drafter X ms"; from next16
+# (PR #1163 0170e8ab) "drafted N (narrow head n, full m) · ... · not drafted N (...)" with no replaced and no drafter ms
+# (the drafter runs inside the cycle's command, so the host no longer times it).
+MTP = re.compile(r"^(?P<t>\d\d:\d\d:\d\d) MTP · request \d+ · drafted (?P<drafted>[\d,]+)"
+                 r"(?: \(narrow head (?P<narrow>[\d,]+), full (?P<full>[\d,]+)\))? · verified (?P<verified>[\d,]+) · "
+                 r"accepted (?P<accepted>[\d,]+) \(by depth (?P<depth>[\d/]+)\)(?: · replaced (?P<replaced>[\d,]+))? · "
+                 r"not drafted (?P<not_drafted>[\d,]+)(?:.*drafter (?P<ms>[\d.]+) ms)?")
 DECODE = re.compile(r"^(\d\d:\d\d:\d\d) Done · .* output ([\d,]+) · .* ([\d.]+) tok/s · ([\d.]+) tok/cycle")
 ERR = re.compile(r"^(\d\d:\d\d:\d\d) (?:Error · (?:request \d+ · )?|Engine failed)(.*)")
 
@@ -100,15 +105,18 @@ def mtp(lines, a, b):
     """The drafter's counters summed over a window, and the decode time and cycles of the same window."""
     n = lambda s: int(s.replace(",", ""))
     out = {"requests": 0, "drafted": 0, "verified": 0, "accepted": 0, "replaced": 0, "not_drafted": 0,
-           "drafter_s": 0.0, "by_depth": [], "decode_s": 0.0, "cycles": 0.0, "output": 0}
+           "narrow": 0, "full": 0, "drafter_s": 0.0, "timed": False, "by_depth": [], "decode_s": 0.0, "cycles": 0.0,
+           "output": 0}
     for line in lines:
-        if (m := MTP.match(line)) and a <= m.group(1) <= b:
+        if (m := MTP.match(line)) and a <= m.group("t") <= b:
             out["requests"] += 1
-            for key, g in (("drafted", 2), ("verified", 3), ("accepted", 4), ("replaced", 6), ("not_drafted", 7)):
-                out[key] += n(m.group(g))
-            depth = [int(x) for x in m.group(5).split("/")]
+            for key in ("drafted", "verified", "accepted", "replaced", "not_drafted", "narrow", "full"):
+                out[key] += n(m.group(key) or "0")
+            depth = [int(x) for x in m.group("depth").split("/")]
             out["by_depth"] = [x + y for x, y in zip(out["by_depth"] or [0] * len(depth), depth)]
-            out["drafter_s"] += float(m.group(8)) / 1000
+            if m.group("ms"):
+                out["drafter_s"] += float(m.group("ms")) / 1000
+                out["timed"] = True
         elif (m := DECODE.match(line)) and a <= m.group(1) <= b and float(m.group(3)) > 0:
             out["output"] += n(m.group(2))
             out["decode_s"] += n(m.group(2)) / float(m.group(3))
@@ -146,6 +154,13 @@ def main():
     if (got["accepted"], got["by_depth"], round(got["drafter_s"], 1), got["decode_s"], got["cycles"]) != (57, [27, 18, 12, 0], 1.0, 5.0, 80.0):
         log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
         raise SystemExit(1)
+    probe = ["15:55:22 MTP · request 395 · drafted 3 (narrow head 1, full 2) · verified 3 · accepted 8 (by depth 3/3/2/0) · "
+             "not drafted 12 (lookup chain 12, no rows 0, constrained prefill 0, first cycle 0, other 0)"]
+    got = mtp(probe, "00:00:00", "23:59:59")
+    if (got["requests"], got["drafted"], got["narrow"], got["full"], got["accepted"], got["not_drafted"], got["timed"]) \
+            != (1, 3, 1, 2, 8, 12, False):
+        log(event="result", tool_rev=TOOL_REV, verdict="INVALID(control failed)")
+        raise SystemExit(1)
     probe = ["10:00:00 Error · request 7 · target logits had no selectable token: 3 NaN", "10:00:01 Engine failed",
              "10:00:02 Error · request 8 · target logits had no selectable token: 5 NaN", "10:00:03 Done · request 9"]
     if errors(probe, "00:00:00", "23:59:59") != {"target logits had no selectable token: N NaN": 2, "engine_failed": 1}:
@@ -171,8 +186,10 @@ def main():
         if d["requests"]:
             log(event="mtp", label=label, cache=cache, requests=d["requests"], drafted=d["drafted"], verified=d["verified"],
                 accepted=d["accepted"], by_depth="/".join(map(str, d["by_depth"])), replaced=d["replaced"],
-                not_drafted=d["not_drafted"], drafter_s=round(d["drafter_s"]), decode_s=round(d["decode_s"]),
-                drafter_share=round(d["drafter_s"] / max(d["decode_s"], 1), 3), output=d["output"],
+                not_drafted=d["not_drafted"], narrow=d["narrow"], full=d["full"],
+                drafter_s=round(d["drafter_s"]) if d["timed"] else "untimed", decode_s=round(d["decode_s"]),
+                drafter_share=round(d["drafter_s"] / max(d["decode_s"], 1), 3) if d["timed"] else "untimed",
+                output=d["output"],
                 cycles=round(d["cycles"]), tok_per_cycle=round(d["output"] / max(d["cycles"], 1), 2),
                 ms_per_cycle=round(1000 * d["decode_s"] / max(d["cycles"], 1), 1),
                 accepted_per_chain=round(d["accepted"] / max(d["drafted"], 1), 2))
