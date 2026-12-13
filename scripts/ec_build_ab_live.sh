@@ -2,11 +2,11 @@
 # A/B of two Splash builds on live queue traffic: ec_build_ab_live.sh <A dir> <B dir> [minutes a window] [rounds]
 # Windows run A B A B ...; the queues are paused only for each switch; engine memory is sampled every minute
 # (ec_engine_memory.py) and speed, cache and errors per window come from ec_splash_reuse.py. At the end, and on
-# any exit, the live build in $EC_LIVE (default splash-gemma4-next14ns-snap-keep) is served again.
+# any exit, the live build in $EC_LIVE (default splash-gemma4-next16fit-snap-keep, live since 2026-12-13 19:10) is served again.
 # Run detached: nohup ec_build_ab_live.sh A B 40 2 > out 2>&1 &   Status mid-run: tail ~/.omlx/logs/ec_build_ab_live.log
 export LC_NUMERIC=C
 TOOL_REV=2
-A=$1; B=$2; MIN=${3:-40}; ROUNDS=${4:-2}; LIVE=${EC_LIVE:-splash-gemma4-next14ns-snap-keep}
+A=$1; B=$2; MIN=${3:-40}; ROUNDS=${4:-2}; LIVE=${EC_LIVE:-splash-gemma4-next16fit-snap-keep}
 F=/var/www/energycitizen_worktrees/ec-funders-queue/queue/PAUSED; G=/var/www/itcare_worktrees/strategy2027-queue/queue/PAUSED
 D=$(cd "$(dirname "$0")" && pwd); LOGF=$HOME/.omlx/logs/ec_build_ab_live.log; MEMOUT=$HOME/.omlx/logs/ec_build_ab_live.mem.out
 log() { echo "ts=$(date +%Y-%m-%dT%H:%M:%S) $*" | tee -a "$LOGF"; }
