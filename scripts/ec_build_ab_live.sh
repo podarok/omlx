@@ -1,31 +1,44 @@
 #!/bin/bash
-# A/B of two Splash builds on live queue traffic: ec_build_ab_live.sh <A dir> <B dir> [minutes a window] [rounds]
-# Windows run A B A B ...; the queues are paused only for each switch; engine memory is sampled every minute
-# (ec_engine_memory.py) and speed, cache and errors per window come from ec_splash_reuse.py. At the end, and on
-# any exit, the live build in $EC_LIVE (default splash-gemma4-next16fit-snap-keep, live since 2026-12-13 19:00) is served again.
-# Run detached: nohup ec_build_ab_live.sh A B 40 2 > out 2>&1 &   Status mid-run: tail ~/.omlx/logs/ec_build_ab_live.log
+# A/B(/C...) of Splash builds on live queue traffic: ec_build_ab_live.sh <dir A> <dir B> [<dir C> ...] [minutes a window] [rounds]
+# Build dirs are names under /var/www holding ./splash; the numbers after them are the window length and the rounds.
+# Windows run A B C A B C ...; the queues are paused only for each switch; engine memory is sampled every minute
+# (ec_engine_memory.py), speed, cache and errors per window come from ec_splash_reuse.py, and the commits each queue
+# made inside each window from git (committer time, all refs). At the end, and on any exit, the live build in $EC_LIVE
+# (default splash-gemma4-next16fit-snap-keep, live since 2026-12-13 19:00) is served again.
+# Run detached: nohup ec_build_ab_live.sh A B C 45 2 > out 2>&1 &   Status mid-run: tail ~/.omlx/logs/ec_build_ab_live.log
 export LC_NUMERIC=C
-TOOL_REV=2
-A=$1; B=$2; MIN=${3:-40}; ROUNDS=${4:-2}; LIVE=${EC_LIVE:-splash-gemma4-next16fit-snap-keep}
-F=/var/www/energycitizen_worktrees/ec-funders-queue/queue/PAUSED; G=/var/www/itcare_worktrees/strategy2027-queue/queue/PAUSED
+TOOL_REV=3
+BUILDS=(); NUMS=()
+for a in "$@"; do case $a in *[!0-9]*) BUILDS+=("$a");; *) NUMS+=("$a");; esac; done
+MIN=${NUMS[0]:-40}; ROUNDS=${NUMS[1]:-2}; LIVE=${EC_LIVE:-splash-gemma4-next16fit-snap-keep}
+FQ=/var/www/energycitizen_worktrees/ec-funders-queue; SQ=/var/www/itcare_worktrees/strategy2027-queue
+F=$FQ/queue/PAUSED; G=$SQ/queue/PAUSED
 D=$(cd "$(dirname "$0")" && pwd); LOGF=$HOME/.omlx/logs/ec_build_ab_live.log; MEMOUT=$HOME/.omlx/logs/ec_build_ab_live.mem.out
 log() { echo "ts=$(date +%Y-%m-%dT%H:%M:%S) $*" | tee -a "$LOGF"; }
-[ -x "/var/www/$A/splash" ] && [ -x "/var/www/$B/splash" ] || { log "event=result tool_rev=$TOOL_REV verdict=INVALID(no build dir)"; exit 2; }
+[ ${#BUILDS[@]} -ge 2 ] || { log "event=result tool_rev=$TOOL_REV verdict=INVALID(need two builds or more)"; exit 2; }
+for s in "${BUILDS[@]}"; do [ -x "/var/www/$s/splash" ] || { log "event=result tool_rev=$TOOL_REV verdict=INVALID(no build dir $s)"; exit 2; }; done
+commits() { git -C "$1" log --all --since="$2" --until="$3" --format=%H | wc -l | tr -d ' '; }
+# Control: the counter sees the commits of the last day in both queues (zero means a wrong path or ref, not a slow model).
+[ "$(commits $FQ '1 day ago' now)" -gt 0 ] && [ "$(commits $SQ '1 day ago' now)" -gt 0 ] \
+  || { log "event=result tool_rev=$TOOL_REV verdict=INVALID(commit counter control: no commits in a day)"; exit 2; }
 L=$(ls -t ~/.omlx/logs/splash/*gemma*.log | head -1)
 pause() { touch $F $G; pkill -f 'opencode serve --stdio'; }
 go() { rm -f $F $G; }
 back() { pause; "$D/ec_splash_switch.sh" "$LIVE"; go; log "event=back live=$LIVE"; }
 trap back EXIT
-log "event=phase_start tool_rev=$TOOL_REV a=$A b=$B minutes=$MIN rounds=$ROUNDS"
-python3 "$D/ec_engine_memory.py" --minutes $(( MIN * ROUNDS * 2 + 15 )) --every 60 > "$MEMOUT" 2>&1 & MP=$!
-W=""; r=0
+log "event=phase_start tool_rev=$TOOL_REV builds=$(IFS=,; echo "${BUILDS[*]}") minutes=$MIN rounds=$ROUNDS"
+python3 "$D/ec_engine_memory.py" --minutes $(( MIN * ROUNDS * ${#BUILDS[@]} + 15 )) --every 60 > "$MEMOUT" 2>&1 & MP=$!
+W=""; C=""; r=0; LETTERS=ABCDEFGH
 while [ $r -lt $ROUNDS ]; do
-  for arm in "A:$A" "B:$B"; do
-    n=${arm%%:*}; s=${arm#*:}
+  i=0
+  for s in "${BUILDS[@]}"; do
+    n=${LETTERS:$i:1}; i=$((i + 1))
     pause; "$D/ec_splash_switch.sh" "$s" || { log "event=switch_failed build=$s"; exit 1; }; go
-    t0=$(date +%T); log "event=progress window=$n round=$r build=$s from=$t0"
+    t0=$(date +%T); d0=$(date '+%Y-%m-%d %H:%M:%S'); log "event=progress window=$n$r round=$r build=$s from=$t0"
     sleep $(( MIN * 60 ))
+    d1=$(date '+%Y-%m-%d %H:%M:%S')
     W="$W --window $n$r=$t0-$(date +%T)"
+    C="$C label=$n$r build=$s funders=$(commits $FQ "$d0" "$d1") strategy=$(commits $SQ "$d0" "$d1") minutes=$MIN;"
     grep -a 'Engine failed' "$L" | awk -v t=$t0 '$1>t' | grep -q . && log "event=engine_failed window=$n$r"
   done
   r=$((r + 1))
@@ -35,4 +48,5 @@ kill -TERM $MP 2>/dev/null; wait $MP
 grep 'event=result' "$MEMOUT" | sed 's/^ts=[^ ]* //' | while read -r line; do log "event=memory $line"; done
 python3 "$D/ec_splash_reuse.py" --log "$L" $W 2>&1 | grep 'event=cache\|event=errors\|event=mtp\|event=speed' | sed 's/^ts=[^ ]* //' \
   | while read -r line; do log "event=window $line"; done
+echo "$C" | tr ';' '\n' | grep . | while read -r line; do log "event=window event=commits $line"; done
 log "event=phase_end tool_rev=$TOOL_REV"
