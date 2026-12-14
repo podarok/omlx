@@ -7,12 +7,39 @@ Logs logfmt to ~/.omlx/logs/ec_lookup_probe.log.
 import argparse
 import json
 import pathlib
+import re
 import time
 import urllib.request
 
-TOOL_REV = "2"
+TOOL_REV = "3"
+SPLASH_LOG = pathlib.Path.home() / ".omlx/logs/splash/omlx--gemma-4-26B-A4B-it-oQ3e-mtp-ee746c06.log"
+DONE_RE = re.compile(r"Done · request (\d+) · input ([\d,]+) · cached [\d,]+ · output ([\d,]+) .*· ([\d.]+) tok/cycle")
+MTP_RE = re.compile(r"MTP · request (\d+) · drafted ([\d,]+)(?: \(narrow head ([\d,]+), full ([\d,]+)\))? · verified [\d,]+ · "
+                    r"accepted ([\d,]+) .*not drafted ([\d,]+) \(lookup chain (\d[\d,]*\d|\d)")
+UK_PROSE = "Поясни українською приблизно 300 словами, як гібридний інвертор з акумулятором живить будинок під час відключень."
+UK_SUMMARY = "Перекажи українською цей текст своїми словами приблизно 300 словами, без списків:\n\n"
+
+
+def splash_counters(prompt_n, out_n, since):
+    """The Splash log's Done and MTP lines of the request with this input and output, written after `since`."""
+    num = lambda s: int(s.replace(",", "")) if s else 0
+    lines = SPLASH_LOG.read_text(errors="replace").splitlines()[-4000:]
+    t0 = time.strftime("%H:%M:%S", time.localtime(since))
+    for ln in reversed(lines):
+        m = DONE_RE.search(ln)
+        if m and ln[:8] >= t0 and num(m.group(2)) == prompt_n and num(m.group(3)) == out_n:
+            req, got = m.group(1), {"splash_tok_per_cycle": float(m.group(4))}
+            for l2 in reversed(lines):
+                k = MTP_RE.search(l2)
+                if k and k.group(1) == req and l2[:8] >= t0:
+                    got.update(drafted=num(k.group(2)), narrow=num(k.group(3)), full=num(k.group(4)),
+                               accepted=num(k.group(5)), not_drafted=num(k.group(6)), lookup=num(k.group(7)))
+                    break
+            return got
+    return {"splash_tok_per_cycle": None}
 LOG = pathlib.Path.home() / ".omlx/logs/ec_lookup_probe.log"
 KEYS = ("prompt_n", "predicted_n", "predicted_per_second", "draft_n", "draft_n_accepted", "out_tokens", "wall_s", "wall_tok_s")
+EXTRA = ("splash_tok_per_cycle", "drafted", "narrow", "full", "accepted", "not_drafted", "lookup")
 
 
 def log(**kv):
@@ -36,6 +63,9 @@ def ask(args, msg, n):
     u = d.get("usage") or {}
     # wall_tok_s includes prompt reading: the only rate a server without timings gives
     t.update(wall_s=round(wall, 2), out_tokens=u.get("completion_tokens"), wall_tok_s=round((u.get("completion_tokens") or 0) / wall, 1))
+    if args.splash_counters:  # second method: the engine's own tok/cycle and drafter counters for this request
+        time.sleep(1)
+        t.update(splash_counters(u.get("prompt_tokens"), u.get("completion_tokens"), t0))
     return d["choices"][0]["message"]["content"] or "", t
 
 
@@ -54,7 +84,31 @@ def main():
     p.add_argument("--base-path", help="oMLX base directory, for its API key")
     p.add_argument("--context", help="file whose text is put before every task, to probe at long context")
     p.add_argument("--context-chars", type=int, default=0)
+    p.add_argument("--uk-source", help="Ukrainian text file: adds uk_prose (no context) and uk_summary (this text) phases")
+    p.add_argument("--uk-only", action="store_true", help="only the Ukrainian phases (with their own control)")
+    p.add_argument("--splash-counters", action="store_true", help="also read tok/cycle and drafter counters from the Splash log")
     args = p.parse_args()
+    if args.splash_counters:
+        # Control: the parsers read known lines to known numbers.
+        d = DONE_RE.search("08:18:53 Done · request 498 · input 12,339 · cached 12,320 · output 242 · tools 10·6f377e00 · TTFT 0.1s · 64.6 tok/s · 2.9 tok/cycle")
+        m = MTP_RE.search("MTP · request 395 · drafted 3 (narrow head 1, full 2) · verified 3 · accepted 8 (by depth 3/3/2/0) · not drafted 12 (lookup chain 12, no rows 0)")
+        if not d or d.groups() != ("498", "12,339", "242", "2.9") or not m or m.groups() != ("395", "3", "1", "2", "8", "12", "12"):
+            log(event="result", label=args.label, tool_rev=TOOL_REV, verdict="INVALID(splash parser control)")
+            raise SystemExit(1)
+    if args.uk_source:
+        uk = "\n".join(pathlib.Path(args.uk_source).read_text(errors="replace").splitlines()[:60])
+        log(event="phase_start", label=args.label, tool_rev=TOOL_REV, uk_chars=len(uk))
+        out, t = ask(args, UK_PROSE, 600)
+        # Control: the reply is Ukrainian (Cyrillic letters dominate) and has no Russian-only letters.
+        letters = [c for c in out if c.isalpha()]
+        cyr = sum("Ѐ" <= c <= "ӿ" for c in letters) / max(len(letters), 1)
+        uk_ok = cyr > 0.8 and not set("ыэъё") & set(out.lower())
+        log(event="phase_end", label=args.label, phase="uk_prose", uk_ok=uk_ok, cyrillic=round(cyr, 3), **{k: t.get(k) for k in KEYS + EXTRA})
+        out, t = ask(args, UK_SUMMARY + uk, 600)
+        log(event="phase_end", label=args.label, phase="uk_summary", **{k: t.get(k) for k in KEYS + EXTRA})
+        if args.uk_only:
+            log(event="result", label=args.label, tool_rev=TOOL_REV, uk_ok=uk_ok)
+            return
     if args.context:
         lead = pathlib.Path(args.context).read_text(errors="replace")[: args.context_chars]
         plain = ask
