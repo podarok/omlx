@@ -24,7 +24,7 @@ import sqlite3
 import time
 import unicodedata
 
-TOOL_REV = "1"
+TOOL_REV = "2"
 HOME = pathlib.Path.home()
 MODEL = HOME / ".omlx/models/Jundot/gemma-4-26B-A4B-it-oQ3e-mtp"
 DB = HOME / ".local/share/opencode/opencode.db"
@@ -101,6 +101,9 @@ def main():
     ap.add_argument("--short", type=int, default=3, help="near-script tokens up to this many characters are always kept")
     ap.add_argument("--holdout-every", type=int, default=5)
     ap.add_argument("--out", type=pathlib.Path, default=OUT)
+    ap.add_argument("--corpus", type=pathlib.Path, nargs="+", default=[],
+                    help="text files (e.g. Ukrainian articles) whose tokens the drafter list keeps too; every "
+                         "--holdout-every-th file is held out to score the list with and without them")
     args = ap.parse_args()
     t0 = time.time()
     log(event="phase_start", phase="vocab", tool_rev=TOOL_REV)
@@ -139,6 +142,22 @@ def main():
     drafter = always | {i for i, c in train.items() if c >= args.min_count}
     output = {i for i, k in enumerate(kinds) if k in ("special", "neutral", "near")}
     full = always | {i for i, c in (train + held).items() if c >= args.min_count}
+    if args.corpus:
+        ctrain, cheld = collections.Counter(), collections.Counter()
+        for n, path in enumerate(args.corpus):
+            (cheld if n % args.holdout_every == args.holdout_every - 1 else ctrain).update(
+                tok.encode(path.read_text(errors="replace"), add_special_tokens=False))
+        if not cheld:
+            log(event="result", tool_rev=TOOL_REV, verdict="INVALID(no held-out corpus file)")
+            raise SystemExit(1)
+        ctotal = sum(cheld.values())
+        ccover = lambda keep: sum(c for i, c in cheld.items() if i in keep) / ctotal
+        with_corpus = drafter | {i for i, c in ctrain.items() if c >= args.min_count}
+        log(event="coverage", list="drafter", corpus_files=len(args.corpus), corpus_held_tokens=ctotal,
+            corpus_held_cover_without=round(ccover(drafter), 5), corpus_held_cover_with=round(ccover(with_corpus), 5),
+            loops_held_cover_with=round(sum(c for i, c in held.items() if i in with_corpus) / sum(held.values()), 5),
+            kept_with=len(with_corpus))
+        full |= {i for i, c in (ctrain + cheld).items() if c >= args.min_count}
 
     total = sum(held.values())
     cover = lambda keep: sum(c for i, c in held.items() if i in keep) / total

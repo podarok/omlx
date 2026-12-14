@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 from tokenizers import Tokenizer
 
-TOOL_REV = "1"
+TOOL_REV = "2"
 LOG = Path.home() / ".omlx/logs/ec_lang_decode.log"
 KINDS = ("uk", "en", "code", "mixed")
 MODEL = "gemma-4-26B-A4B-it-oQ3e-mtp"
@@ -201,6 +201,22 @@ def join(msgs, done):
     return pairs
 
 
+def read_keep(path):
+    return {int(x) for x in Path(path).read_text().split("\n")[1:] if x.strip()}
+
+
+def coverage(tok, files, keep):
+    """Per kind of line: tokens of `files`, and the share of them (all, distinct) a keep-list holds."""
+    ids = {k: [] for k in KINDS}
+    for p in files:
+        for ln in Path(p).read_text(errors="replace").split("\n"):
+            k = label(ln)
+            if k:
+                ids[k] += tok.encode(ln, add_special_tokens=False).ids
+    return {k: (len(v), sum(i in keep for i in v) / len(v) if v else None,
+                sum(i in keep for i in set(v)) / len(set(v)) if v else None) for k, v in ids.items()}
+
+
 def control(tok, done, db):
     fixed = {"Сонячна станція заряджає акумулятор удень, а вночі живить будинок.": 22,
              "The solar station charges the battery by day and powers the house at night.": 15,
@@ -282,9 +298,28 @@ def main():
     ap.add_argument("--log-dir", default=str(Path.home() / ".omlx/logs/splash"))
     ap.add_argument("--window", nargs=3, action="append", default=[], metavar=("LABEL", "START", "END"))
     ap.add_argument("--files", nargs="+", default=[], help="also: tokenizer cost by kind of these text files")
+    ap.add_argument("--keep-list", action="append", default=[],
+                    help="with --files: share of each kind's tokens this splash keep-list holds (repeatable)")
     a = ap.parse_args()
     tok = Tokenizer.from_file(a.tokenizer)
-    log(event="phase_start", tool_rev=TOOL_REV, windows=len(a.window), files=len(a.files))
+    log(event="phase_start", tool_rev=TOOL_REV, windows=len(a.window), files=len(a.files), keep_lists=len(a.keep_list))
+    if a.keep_list:
+        # Control: a list of every id holds all of a file's tokens; a list of one id none of a Ukrainian line's.
+        probe = Path(a.files[0]) if a.files else None
+        full = coverage(tok, [probe], set(range(tok.get_vocab_size()))) if probe else {}
+        one = {k: v for k, v in coverage(tok, [probe], {0}).items() if v[0]} if probe else {}
+        if not probe or any(v[1] != 1.0 for v in full.values() if v[0]) or any(v[1] != 0.0 for v in one.values()):
+            log(event="result", tool_rev=TOOL_REV, label="keep_control", verdict="FAIL")
+            sys.exit("keep-list control failed: no result")
+        for path in a.keep_list:
+            keep = read_keep(path)
+            for k, (n, share, distinct) in coverage(tok, a.files, keep).items():
+                log(event="result", tool_rev=TOOL_REV, window="keep", list=Path(path).name, list_ids=len(keep), kind=k,
+                    tokens=n, in_list=round(share, 4) if share is not None else "-",
+                    distinct_in_list=round(distinct, 4) if distinct is not None else "-")
+        if not a.window:
+            log(event="phase_end", tool_rev=TOOL_REV)
+            return
     done = load_logs(Path(a.log_dir))
     log(event="progress", phase="logs", done_lines=len(done), with_mtp=sum(1 for d in done if d["mtp"]))
     if not control(tok, done, a.db):
