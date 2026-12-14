@@ -104,7 +104,10 @@ def main():
     ap.add_argument("--corpus", type=pathlib.Path, nargs="+", default=[],
                     help="text files (e.g. Ukrainian articles) whose tokens the drafter list keeps too; every "
                          "--holdout-every-th file is held out to score the list with and without them")
+    ap.add_argument("--corpus-from", type=pathlib.Path, help="a file naming --corpus files, one path a line")
     args = ap.parse_args()
+    if args.corpus_from:
+        args.corpus += [pathlib.Path(p) for p in args.corpus_from.read_text().splitlines() if p.strip()]
     t0 = time.time()
     log(event="phase_start", phase="vocab", tool_rev=TOOL_REV)
 
