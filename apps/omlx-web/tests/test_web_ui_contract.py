@@ -83,14 +83,16 @@ class TestLoginPage:
 
 
 class TestProtectedPages:
-    @pytest.mark.parametrize("path", ["/admin/dashboard", "/admin/chat"])
+    @pytest.mark.parametrize("path", ["/admin/dashboard", "/admin/chat", "/admin/training"])
     def test_browser_without_session_redirects_to_login(self, web, path):
         client, _ = web
         resp = client.get(path, headers=HTML)
         assert resp.status_code == 302
         assert resp.headers["location"] == "/admin"
 
-    @pytest.mark.parametrize("path", ["/admin/dashboard", "/admin/chat"])
+    @pytest.mark.parametrize(
+        "path", ["/admin/dashboard", "/admin/chat", "/admin/training", "/admin/api/ec-training"]
+    )
     def test_json_without_session_is_401(self, web, path):
         client, _ = web
         resp = client.get(path, headers=JSON)
@@ -120,6 +122,14 @@ class TestProtectedPages:
         resp = client.get("/admin/chat", headers=HTML)
         assert resp.status_code == 200
         assert f'const serverApiKey = "{MAIN_KEY}";' in resp.text
+
+    def test_training_page_polls_status_api(self, web):
+        client, _ = web
+        _login(client)
+        resp = client.get("/admin/training", headers=HTML)
+        assert resp.status_code == 200
+        assert "MTP training - oMLX" in resp.text
+        assert "fetch('/admin/api/ec-training'" in resp.text
 
     def test_language_change_applies_to_next_render(self, web):
         client, _ = web

@@ -865,6 +865,7 @@ from .admin.auth import (
     set_web_ui_enabled,
     verify_any_api_key,
 )
+from .admin.ec_training import router as ec_training_router
 from .admin.routes import (
     configured_api_key,
     configured_custom_theme,
@@ -911,6 +912,7 @@ else:
     # Before admin_router so the page routes keep their original order.
     app.include_router(_web_ui.router)
 app.include_router(admin_router)
+app.include_router(ec_training_router, dependencies=[Depends(require_admin)])
 
 _cluster_routes_registered = False
 
