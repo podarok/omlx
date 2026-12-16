@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('training.title') }}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-white" x-data="ecTraining()" x-init="start()">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        <div class="mb-8 flex items-start justify-between gap-4">
+            <div>
+                <h2 class="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">{{ t('training.section_label') }}</h2>
+                <h3 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('training.heading') }}</h3>
+                <p class="text-sm text-neutral-500 mt-2">{{ t('training.description') }}</p>
+            </div>
+            <a href="/admin/dashboard" class="px-4 py-1.5 rounded-full text-sm font-medium text-neutral-600 hover:text-neutral-900 flex items-center gap-1.5">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>{{ t('training.back') }}
+            </a>
+        </div>
+
+        <div class="flex items-center gap-2 text-sm mb-4">
+            <span class="w-2 h-2 rounded-full" :class="error ? 'bg-red-500' : 'bg-green-500 animate-pulse'"></span>
+            <span class="text-neutral-500" x-text="error ? error : '{{ t('training.updated') }} ' + (data ? data.now : '')"></span>
+        </div>
+
+        <template x-if="data">
+        <div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.pause_window') }}</div>
+                    <div class="text-lg font-semibold" :class="data.pause_window.active ? 'text-amber-700' : 'text-neutral-900'"
+                         x-text="data.pause_window.active ? '{{ t('training.active') }}: ' + data.pause_window.phase : '{{ t('training.none') }}'"></div>
+                    <p class="text-sm text-neutral-500 mt-1" x-show="data.pause_window.active" x-text="data.pause_window.reason + ' · ' + data.pause_window.started"></p>
+                    <p class="text-sm text-neutral-500 mt-1" x-show="!data.pause_window.active && data.pause_window.last_result"
+                       x-text="data.pause_window.last_result ? '{{ t('training.last_window') }}: ' + data.pause_window.last_result.verdict + ' · ' + data.pause_window.last_result.ts : ''"></p>
+                </div>
+                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.served_model') }}</div>
+                    <div class="text-lg font-semibold"
+                         :class="data.served.state === 'loaded' ? 'text-green-700' : 'text-amber-700'"
+                         x-text="{loaded: '{{ t('training.model_loaded') }}', training: '{{ t('training.model_training') }}', unloaded: '{{ t('training.model_unloaded') }}'}[data.served.state]"></div>
+                    <p class="text-sm text-neutral-500 mt-1 break-all" x-text="data.served.loaded.join(', ')"></p>
+                </div>
+                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.queues') }}</div>
+                    <template x-for="q in data.queues" :key="q.queue">
+                        <div class="text-sm mb-1">
+                            <span class="font-medium text-neutral-900" x-text="q.queue"></span>:
+                            <span :class="q.paused ? 'text-amber-700' : 'text-green-700'"
+                                  x-text="q.paused ? '{{ t('training.paused') }}' : '{{ t('training.running') }}'"></span>
+                            <p class="text-xs text-neutral-500 break-all" x-show="q.note" x-text="q.note"></p>
+                        </div>
+                    </template>
+                </div>
+                <div class="bg-white rounded-2xl border p-5" :class="currentTool() && currentTool().progress.stale ? 'border-amber-200 bg-amber-50' : 'border-neutral-200'">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.current') }}</div>
+                    <template x-if="currentTool()">
+                        <div>
+                            <div class="text-lg font-semibold text-neutral-900" x-text="currentTool().tool + ' · ' + (currentTool().progress.fields.phase || '')"></div>
+                            <div x-html="progressHtml(currentTool().progress)"></div>
+                        </div>
+                    </template>
+                    <div x-show="!currentTool()" class="text-sm text-neutral-500">{{ t('training.none') }}</div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
+                <div class="px-6 py-4 bg-neutral-100 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.tools') }}</div>
+                <template x-for="tool in data.tools" :key="tool.tool">
+                    <div class="px-6 py-4 border-b border-neutral-200">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span class="font-semibold text-neutral-900" x-text="tool.tool"></span>
+                            <span class="text-xs text-neutral-500" x-text="tool.last_ts"></span>
+                        </div>
+                        <div x-show="tool.progress" x-html="tool.progress ? progressHtml(tool.progress) : ''"></div>
+                        <template x-if="tool.result">
+                            <div class="text-sm mt-1">
+                                <span class="text-neutral-500">{{ t('training.last_result') }}:</span>
+                                <span class="font-semibold" :class="verdictClass(tool.result.fields.verdict)" x-text="tool.result.fields.verdict || '-'"></span>
+                                <span class="text-xs text-neutral-500" x-text="ago(tool.result.age_s)"></span>
+                                <div class="font-mono text-xs text-neutral-600 break-all" x-text="pairs(tool.result.fields)"></div>
+                            </div>
+                        </template>
+                        <template x-for="(d, i) in tool.details" :key="i">
+                            <div class="font-mono text-xs text-neutral-600 break-all" x-text="d.event + ': ' + pairs(d)"></div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+        </template>
+    </main>
+</div>
+
+<script>
+function ecTraining() {
+    const HIDDEN = new Set(['ts', 'event', 'tool', 'tool_rev', 'verdict']);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    return {
+        data: null,
+        error: '',
+        start() {
+            this.load();
+            setInterval(() => this.load(), 5000);
+        },
+        async load() {
+            try {
+                const r = await fetch('/admin/api/ec-training', {credentials: 'same-origin'});
+                if (r.status === 401) { window.location.href = '/admin'; return; }
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                this.data = await r.json();
+                this.error = '';
+            } catch (e) {
+                this.error = '{{ t('training.error') }}: ' + e.message;
+            }
+        },
+        currentTool() {
+            return this.data && this.data.tools.find(t => t.tool === this.data.current) || null;
+        },
+        duration(s) {
+            const n = Number(s);
+            if (!isFinite(n)) return '-';
+            return n >= 60 ? Math.floor(n / 60) + 'm ' + Math.round(n % 60) + 's' : Math.round(n) + 's';
+        },
+        ago(s) {
+            return s == null ? '' : this.duration(s) + ' {{ t('training.ago') }}';
+        },
+        pairs(fields) {
+            return Object.entries(fields).filter(([k]) => !HIDDEN.has(k))
+                .map(([k, v]) => k + '=' + (v.length > 160 ? v.slice(0, 160) + '...' : v)).join(' ');
+        },
+        verdictClass(v) {
+            v = String(v || '').toLowerCase();
+            if (v === 'ok' || v === 'pass') return 'text-green-700';
+            if (v.startsWith('fail') || v === 'no_result') return 'text-red-600';
+            return 'text-neutral-900';
+        },
+        progressHtml(p) {
+            const f = p.fields;
+            const done = Number(f.done), total = Number(f.total);
+            const pct = total > 0 ? Math.min(100, Math.round(100 * done / total)) : 0;
+            const parts = [f.phase || ''];
+            if (total > 0) parts.push(f.done + '/' + f.total);
+            if (f.eta_s != null) parts.push('{{ t('training.eta') }} ' + this.duration(f.eta_s));
+            parts.push(this.ago(p.age_s));
+            let html = '<div class="text-sm text-neutral-600">' + esc(parts.filter(Boolean).join(' · ')) + '</div>';
+            if (total > 0) {
+                html += '<div class="h-2 bg-neutral-100 rounded-full mt-1"><div class="h-2 bg-neutral-900 rounded-full" style="width:' + pct + '%"></div></div>';
+            }
+            if (p.stale) html += '<div class="text-sm text-amber-700 mt-1">{{ t('training.stale') }}</div>';
+            return html;
+        },
+    };
+}
+</script>
+{% endblock %}

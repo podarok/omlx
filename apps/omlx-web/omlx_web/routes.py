@@ -164,6 +164,13 @@ async def chat_page(request: Request, is_admin: bool = Depends(require_admin)):
     return templates.TemplateResponse(request, "chat.html", {"api_key": api_key or ""})
 
 
+@router.get("/training", response_class=HTMLResponse)
+async def training_page(request: Request, is_admin: bool = Depends(require_admin)):
+    """Render the MTP-head training monitor."""
+    _sync_locale()
+    return templates.TemplateResponse(request, "training.html", {})
+
+
 @router.get("/static/{path:path}")
 async def admin_static(path: str):
     """Serve static files for admin panel (CSS, JS, fonts, logos, etc.)."""
