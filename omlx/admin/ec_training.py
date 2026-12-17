@@ -7,6 +7,7 @@ queue pause files; it never opens the corpus or the shards.
 """
 
 import asyncio
+import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -29,7 +30,14 @@ TRAINING_LOGS = {
     "ec_mtp_train.log",
     "ec_mtp_dump_check.log",
     "ec_web_corpus.log",
+    "ec_tool_paths.log",
+    "ec_memit.log",
 }
+# Trained CORTEX organs (P74): one dir per run, cortex-<run>/organ.json written by
+# ec_tool_paths.py organ. Only the json is read, never the weights.
+HEADS_DIR = Path.home() / ".omlx" / "ec_mtp_heads"
+MAX_ORGANS = 40
+MAX_ORGAN_JSON = 512 * 1024
 DETAIL_EVENTS = {"eval", "cost", "summary"}
 MAX_DETAILS = 16
 
@@ -147,6 +155,65 @@ def pause_window(lines: list[str], now: datetime) -> dict:
     }
 
 
+def organ_summary(meta: dict) -> dict:
+    """One organ run: arm, per-split accuracy base vs organ, held-out change rate, verdict."""
+    args = meta.get("args") or {}
+    splits = {}
+    nonfork = changed = 0.0
+    for s in (meta.get("summary") or {}).get("split") or []:
+        name = s.get("split")
+        splits[name] = {
+            k: s.get(k)
+            for k in ("forks", "top1_base", "top1_organ", "pair_base", "pair_organ", "change_rate", "fire_rate")
+        }
+        if name != "train" and s.get("nonfork"):
+            nonfork += s["nonfork"]
+            changed += (s.get("change_rate") or 0) * s["nonfork"]
+    return {
+        "run": args.get("run_id"),
+        "sham": bool(args.get("sham")),
+        "rank": args.get("rank"),
+        "gate": args.get("gate", "relu"),
+        "standardize": bool(args.get("standardize")),
+        "tools": args.get("tools") or "all",
+        "seed": args.get("seed"),
+        "mix": args.get("mix") or None,
+        "params": (meta.get("train") or {}).get("n_params"),
+        "train_forks": (meta.get("train") or {}).get("forks"),
+        "verdict": meta.get("verdict"),
+        "change_heldout": round(changed / nonfork, 5) if nonfork else None,
+        "max_change": args.get("max_change"),
+        "splits": splits,
+        "tool_rev": meta.get("tool_rev"),
+    }
+
+
+def organs(heads_dir: Path) -> list[dict]:
+    """The newest trained organs (organ.json only, bounded), newest first."""
+    if not heads_dir.is_dir():
+        return []
+    found = []
+    for path in heads_dir.glob("cortex-*/organ.json"):
+        try:
+            st = path.stat()
+            if st.st_size > MAX_ORGAN_JSON:
+                continue
+            found.append((st.st_mtime, path))
+        except OSError:
+            continue
+    out = []
+    for mtime, path in sorted(found, reverse=True)[:MAX_ORGANS]:
+        try:
+            meta = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        row = organ_summary(meta)
+        row["run"] = row["run"] or path.parent.name.removeprefix("cortex-")
+        row["saved"] = datetime.fromtimestamp(mtime).isoformat(timespec="seconds")
+        out.append(row)
+    return out
+
+
 def _queue_state(path: Path) -> dict:
     if not path.is_file():
         return {"queue": path.parent.parent.name, "paused": False, "note": None}
@@ -156,7 +223,11 @@ def _queue_state(path: Path) -> dict:
 
 
 def collect(
-    log_dir: Path, queue_paused: tuple[Path, ...], loaded: list[str], now: datetime
+    log_dir: Path,
+    queue_paused: tuple[Path, ...],
+    loaded: list[str],
+    now: datetime,
+    heads_dir: Path | None = None,
 ) -> dict:
     """The whole panel state, from bounded reads only."""
     tools = []
@@ -199,6 +270,7 @@ def collect(
         "tools": tools,
         "served": {"state": model, "loaded": loaded},
         "queues": [_queue_state(p) for p in queue_paused],
+        "organs": organs(heads_dir) if heads_dir else [],
         "stale_after_s": STALE_S,
     }
 
@@ -211,9 +283,25 @@ def _loaded_model_ids() -> list[str]:
     return _server_state.engine_pool.get_loaded_model_ids()
 
 
+def live_organs() -> dict:
+    """Organs the serving engine applies now and how often they fired.
+
+    Splash reports nothing about organs until its organ hook (branch
+    ec/gemma4-organ, P74) is live; until then this says so.
+    """
+    return {"organs": [], "positions_seen": 0, "positions_fired": 0,
+            "note": "engine reports no organs"}
+
+
+@router.get("/organs-live")
+async def organs_live() -> dict:
+    """Live organ stats for the dashboard's speed block."""
+    return await asyncio.to_thread(live_organs)
+
+
 @router.get("")
 async def training_status() -> dict:
     """Pause window, training tools' progress and results, served model, queue pauses."""
     return await asyncio.to_thread(
-        collect, LOG_DIR, QUEUE_PAUSED, _loaded_model_ids(), datetime.now()
+        collect, LOG_DIR, QUEUE_PAUSED, _loaded_model_ids(), datetime.now(), HEADS_DIR
     )

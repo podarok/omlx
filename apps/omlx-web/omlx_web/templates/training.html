@@ -85,6 +85,24 @@
                     </div>
                 </template>
             </div>
+
+            <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mt-6">
+                <div class="px-6 py-4 bg-neutral-100 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.organs') }}</div>
+                <div x-show="!data.organs || !data.organs.length" class="px-6 py-4 text-sm text-neutral-500">{{ t('training.none') }}</div>
+                <template x-for="o in (data.organs || [])" :key="o.run">
+                    <div class="px-6 py-3 border-b border-neutral-200 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-semibold text-neutral-900" x-text="o.run"></span>
+                            <span x-show="o.sham" class="text-xs px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700">sham</span>
+                            <span class="font-semibold" :class="verdictClass(o.verdict)" x-text="o.verdict || '-'"></span>
+                            <span class="text-xs text-neutral-500" x-text="[o.gate + (o.standardize ? '+std' : ''), 'r' + o.rank, o.tools, 'seed ' + o.seed, o.params ? o.params + ' params' : '', o.saved].filter(Boolean).join(' · ')"></span>
+                        </div>
+                        <div class="font-mono text-xs text-neutral-600 mt-1" x-text="organSplits(o)"></div>
+                        <div class="text-xs mt-1" :class="o.change_heldout != null && o.max_change != null && o.change_heldout > o.max_change ? 'text-red-600' : 'text-neutral-500'"
+                             x-text="'{{ t('training.organ_change') }}: ' + (o.change_heldout == null ? '-' : (100 * o.change_heldout).toFixed(2) + '%') + (o.max_change != null ? ' / ' + (100 * o.max_change).toFixed(2) + '%' : '')"></div>
+                    </div>
+                </template>
+            </div>
         </div>
         </template>
     </main>
@@ -126,6 +144,12 @@ function ecTraining() {
         pairs(fields) {
             return Object.entries(fields).filter(([k]) => !HIDDEN.has(k))
                 .map(([k, v]) => k + '=' + (v.length > 160 ? v.slice(0, 160) + '...' : v)).join(' ');
+        },
+        organSplits(o) {
+            const pct = v => v == null ? '-' : Math.round(100 * v) + '%';
+            return ['train', 'held', 'heldtool', 'mcp'].filter(s => o.splits[s])
+                .map(s => s + ' ' + pct(o.splits[s].top1_base) + '→' + pct(o.splits[s].top1_organ) + ' (' + o.splits[s].forks + ')')
+                .join('   ');
         },
         verdictClass(v) {
             v = String(v || '').toLowerCase();
