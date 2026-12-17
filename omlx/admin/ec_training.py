@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read-only status of the MTP-head training work that runs beside oMLX.
+"""Status of the MTP-head training work that runs beside oMLX, and its ec_dump pass-through.
 
 The training tools (tools/omlx/ec_* in the queue repo) write logfmt lines to
 ~/.omlx/logs/ec_*.log. This module reads only the tail of each log and the two
@@ -12,7 +12,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 LOG_DIR = Path.home() / ".omlx" / "logs"
 PAUSE_LOG = "ec_pause_window.log"
@@ -283,6 +284,36 @@ def _loaded_model_ids() -> list[str]:
     return _server_state.engine_pool.get_loaded_model_ids()
 
 
+# Engine counters never reset; the dashboard's Clear stores a baseline that later reads subtract. A new engine
+# (another since_unix_ms) starts from zero, so an old baseline no longer applies.
+_ORGAN_TOTALS = {"positions_seen": "request_positions", "positions_fired": "request_positions_fired",
+                 "requests": "requests", "requests_with_fire": "requests_with_fire"}
+_ORGAN_BASE: dict = {}
+
+
+def _engine_statuses() -> list[dict]:
+    from ..server import _server_state
+
+    pool = _server_state.engine_pool
+    out = []
+    for mid in pool.get_loaded_model_ids() if pool is not None else []:
+        status = getattr(getattr(pool.get_entry(mid), "engine", None), "_status", None)
+        if isinstance(status, dict):
+            out.append(status)
+    return out
+
+
+def clear_organ_stats(statuses: list[dict] | None = None) -> None:
+    """Zero the dashboard's organ counters from now on (the dashboard's Clear)."""
+    _ORGAN_BASE.clear()
+    for status in statuses if statuses is not None else _engine_statuses():
+        o = status.get("organs")
+        if isinstance(o, dict) and o.get("loaded"):
+            _ORGAN_BASE.update({k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()},
+                               since=o.get("since_unix_ms"), at_ms=int(datetime.now().timestamp() * 1000))
+            return
+
+
 def live_organs(statuses: list[dict] | None = None) -> dict:
     """Organs the serving engine runs now and how often they fired.
 
@@ -291,27 +322,20 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
     Shares count ended real requests only (warmup excluded).
     """
     if statuses is None:
-        statuses = []
-        from ..server import _server_state
-
-        pool = _server_state.engine_pool
-        for mid in pool.get_loaded_model_ids() if pool is not None else []:
-            entry = pool.get_entry(mid)
-            status = getattr(getattr(entry, "engine", None), "_status", None)
-            if isinstance(status, dict):
-                statuses.append(status)
+        statuses = _engine_statuses()
     for status in statuses:
         o = status.get("organs")
         if isinstance(o, dict) and o.get("loaded"):
+            raw = {k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()}
+            base = _ORGAN_BASE if _ORGAN_BASE.get("since") == o.get("since_unix_ms") else {}
+            cleared = base.get("at_ms", 0)
             return {
                 "organs": [{"run": x.get("run"), "mode": x.get("mode"), "input": x.get("input"),
                             "positions_seen": x.get("positions_seen", 0),
                             "positions_fired": x.get("positions_fired", 0)} for x in o["loaded"]],
-                "positions_seen": o.get("request_positions", 0),
-                "positions_fired": o.get("request_positions_fired", 0),
-                "requests": o.get("requests", 0),
-                "requests_with_fire": o.get("requests_with_fire", 0),
-                "recent": (o.get("recent") or [])[-8:],
+                **{k: max(0, raw[k] - base.get(k, 0)) for k in raw},
+                "recent": [r for r in (o.get("recent") or [])
+                           if not cleared or r.get("ended_unix_ms", 0) > cleared][-8:],
             }
     return {"organs": [], "positions_seen": 0, "positions_fired": 0,
             "note": "engine reports no organs"}
@@ -321,6 +345,68 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
 async def organs_live() -> dict:
     """Live organ stats for the dashboard's speed block."""
     return await asyncio.to_thread(live_organs)
+
+
+# One ec_dump request may prefill a long prompt behind the loops' requests.
+DUMP_TIMEOUT_S = 900
+
+
+def _splash_engine():
+    """The loaded Splash engine (it has a client to Splash's own API), or None."""
+    from ..server import _server_state
+
+    pool = _server_state.engine_pool
+    for mid in pool.get_loaded_model_ids() if pool is not None else []:
+        engine = getattr(pool.get_entry(mid), "engine", None)
+        if callable(getattr(engine, "benchmark_endpoint", None)) and getattr(engine, "_client", None) is not None:
+            return engine
+    return None
+
+
+def dump_body(body: object, model: str) -> dict | None:
+    """The Splash completions body of an ec_dump pass-through, or None for a body this route refuses.
+
+    Only an exact token prompt and the ec_dump object pass; the rest is fixed: one greedy token, background
+    priority. Splash checks ec_dump itself (absolute path in an existing directory, positions)."""
+    if not isinstance(body, dict):
+        return None
+    prompt, dump = body.get("prompt"), body.get("ec_dump")
+    if not (isinstance(prompt, list) and prompt and all(type(t) is int and t >= 0 for t in prompt)):
+        return None
+    if not (isinstance(dump, dict) and isinstance(dump.get("path"), str)):
+        return None
+    return {"model": model, "prompt": prompt, "max_tokens": 1, "temperature": 0, "priority": "background",
+            "ec_dump": dump}
+
+
+@router.post("/dump")
+async def dump(request: Request) -> JSONResponse:
+    """ec_dump pass-through to the served Splash (P74 step 6): the training data client
+    (ec_mtp_data.py dump-live) writes hidden states of the live model without a second copy.
+
+    409 while oMLX has requests in flight on the engine (the client waits and retries) or no
+    Splash engine is loaded; the request counts as active meanwhile, so the model is not
+    evicted as idle."""
+    engine = _splash_engine()
+    if engine is None:
+        return JSONResponse({"state": "no_engine"}, status_code=409)
+    try:
+        body = dump_body(await request.json(), engine._repo_id)
+    except ValueError:
+        body = None
+    if body is None:
+        return JSONResponse({"state": "refused", "error": 'body must be {"prompt": [token ids], "ec_dump": {...}}'},
+                            status_code=400)
+    if engine.has_active_requests():
+        return JSONResponse({"state": "busy", "active": engine.active_request_count()}, status_code=409)
+    with engine.outside_requests():
+        reply = await engine._client.post("/v1/completions", json=body, timeout=DUMP_TIMEOUT_S)
+    try:
+        payload = reply.json()
+    except ValueError:
+        payload = {"text": reply.text[:500]}
+    return JSONResponse({"state": "done" if reply.is_success else "error", "status": reply.status_code,
+                         "reply": payload}, status_code=200 if reply.is_success else 502)
 
 
 @router.get("")
