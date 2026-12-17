@@ -8054,6 +8054,9 @@ async def clear_server_stats(is_admin: bool = Depends(require_admin)):
     from ..server_metrics import get_server_metrics
 
     get_server_metrics().clear_metrics()
+    from .ec_training import clear_organ_stats
+
+    clear_organ_stats()
     return {"status": "ok"}
 
 
@@ -8063,6 +8066,9 @@ async def clear_alltime_stats(is_admin: bool = Depends(require_admin)):
     from ..server_metrics import get_server_metrics
 
     get_server_metrics().clear_alltime_metrics()
+    from .ec_training import clear_organ_stats
+
+    clear_organ_stats()
     return {"status": "ok"}
 
 

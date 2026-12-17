@@ -284,6 +284,36 @@ def _loaded_model_ids() -> list[str]:
     return _server_state.engine_pool.get_loaded_model_ids()
 
 
+# Engine counters never reset; the dashboard's Clear stores a baseline that later reads subtract. A new engine
+# (another since_unix_ms) starts from zero, so an old baseline no longer applies.
+_ORGAN_TOTALS = {"positions_seen": "request_positions", "positions_fired": "request_positions_fired",
+                 "requests": "requests", "requests_with_fire": "requests_with_fire"}
+_ORGAN_BASE: dict = {}
+
+
+def _engine_statuses() -> list[dict]:
+    from ..server import _server_state
+
+    pool = _server_state.engine_pool
+    out = []
+    for mid in pool.get_loaded_model_ids() if pool is not None else []:
+        status = getattr(getattr(pool.get_entry(mid), "engine", None), "_status", None)
+        if isinstance(status, dict):
+            out.append(status)
+    return out
+
+
+def clear_organ_stats(statuses: list[dict] | None = None) -> None:
+    """Zero the dashboard's organ counters from now on (the dashboard's Clear)."""
+    _ORGAN_BASE.clear()
+    for status in statuses if statuses is not None else _engine_statuses():
+        o = status.get("organs")
+        if isinstance(o, dict) and o.get("loaded"):
+            _ORGAN_BASE.update({k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()},
+                               since=o.get("since_unix_ms"), at_ms=int(datetime.now().timestamp() * 1000))
+            return
+
+
 def live_organs(statuses: list[dict] | None = None) -> dict:
     """Organs the serving engine runs now and how often they fired.
 
@@ -292,27 +322,20 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
     Shares count ended real requests only (warmup excluded).
     """
     if statuses is None:
-        statuses = []
-        from ..server import _server_state
-
-        pool = _server_state.engine_pool
-        for mid in pool.get_loaded_model_ids() if pool is not None else []:
-            entry = pool.get_entry(mid)
-            status = getattr(getattr(entry, "engine", None), "_status", None)
-            if isinstance(status, dict):
-                statuses.append(status)
+        statuses = _engine_statuses()
     for status in statuses:
         o = status.get("organs")
         if isinstance(o, dict) and o.get("loaded"):
+            raw = {k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()}
+            base = _ORGAN_BASE if _ORGAN_BASE.get("since") == o.get("since_unix_ms") else {}
+            cleared = base.get("at_ms", 0)
             return {
                 "organs": [{"run": x.get("run"), "mode": x.get("mode"), "input": x.get("input"),
                             "positions_seen": x.get("positions_seen", 0),
                             "positions_fired": x.get("positions_fired", 0)} for x in o["loaded"]],
-                "positions_seen": o.get("request_positions", 0),
-                "positions_fired": o.get("request_positions_fired", 0),
-                "requests": o.get("requests", 0),
-                "requests_with_fire": o.get("requests_with_fire", 0),
-                "recent": (o.get("recent") or [])[-8:],
+                **{k: max(0, raw[k] - base.get(k, 0)) for k in raw},
+                "recent": [r for r in (o.get("recent") or [])
+                           if not cleared or r.get("ended_unix_ms", 0) > cleared][-8:],
             }
     return {"organs": [], "positions_seen": 0, "positions_fired": 0,
             "note": "engine reports no organs"}

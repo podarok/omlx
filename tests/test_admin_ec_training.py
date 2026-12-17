@@ -231,6 +231,19 @@ def test_organs_live_endpoint():
     assert live["positions_seen"] == 200 and live["positions_fired"] == 3
     assert live["organs"][0]["mode"] == "observe" and live["recent"][0]["fired"] == 3
     assert ec_training.live_organs([{"organs": {"loaded": []}}])["note"]
+    # Clear: counters restart from zero, recent drops requests that ended before the clear
+    splash["organs"]["since_unix_ms"] = 1000
+    splash["organs"]["recent"][0]["ended_unix_ms"] = 1
+    ec_training.clear_organ_stats([splash])
+    zero = ec_training.live_organs([splash])
+    assert zero["positions_seen"] == 0 and zero["requests"] == 0 and zero["recent"] == []
+    splash["organs"].update(request_positions=260, request_positions_fired=5, requests=3)
+    after = ec_training.live_organs([splash])
+    assert after["positions_seen"] == 60 and after["positions_fired"] == 2 and after["requests"] == 1
+    # a restarted engine (new since_unix_ms) counts from its own zero, the old baseline is ignored
+    splash["organs"]["since_unix_ms"] = 2000
+    assert ec_training.live_organs([splash])["positions_seen"] == 260
+    ec_training._ORGAN_BASE.clear()
 
 
 class _Reply:
