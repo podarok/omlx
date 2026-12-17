@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read-only status of the MTP-head training work that runs beside oMLX.
+"""Status of the MTP-head training work that runs beside oMLX, and its ec_dump pass-through.
 
 The training tools (tools/omlx/ec_* in the queue repo) write logfmt lines to
 ~/.omlx/logs/ec_*.log. This module reads only the tail of each log and the two
@@ -12,7 +12,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 LOG_DIR = Path.home() / ".omlx" / "logs"
 PAUSE_LOG = "ec_pause_window.log"
@@ -321,6 +322,68 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
 async def organs_live() -> dict:
     """Live organ stats for the dashboard's speed block."""
     return await asyncio.to_thread(live_organs)
+
+
+# One ec_dump request may prefill a long prompt behind the loops' requests.
+DUMP_TIMEOUT_S = 900
+
+
+def _splash_engine():
+    """The loaded Splash engine (it has a client to Splash's own API), or None."""
+    from ..server import _server_state
+
+    pool = _server_state.engine_pool
+    for mid in pool.get_loaded_model_ids() if pool is not None else []:
+        engine = getattr(pool.get_entry(mid), "engine", None)
+        if callable(getattr(engine, "benchmark_endpoint", None)) and getattr(engine, "_client", None) is not None:
+            return engine
+    return None
+
+
+def dump_body(body: object, model: str) -> dict | None:
+    """The Splash completions body of an ec_dump pass-through, or None for a body this route refuses.
+
+    Only an exact token prompt and the ec_dump object pass; the rest is fixed: one greedy token, background
+    priority. Splash checks ec_dump itself (absolute path in an existing directory, positions)."""
+    if not isinstance(body, dict):
+        return None
+    prompt, dump = body.get("prompt"), body.get("ec_dump")
+    if not (isinstance(prompt, list) and prompt and all(type(t) is int and t >= 0 for t in prompt)):
+        return None
+    if not (isinstance(dump, dict) and isinstance(dump.get("path"), str)):
+        return None
+    return {"model": model, "prompt": prompt, "max_tokens": 1, "temperature": 0, "priority": "background",
+            "ec_dump": dump}
+
+
+@router.post("/dump")
+async def dump(request: Request) -> JSONResponse:
+    """ec_dump pass-through to the served Splash (P74 step 6): the training data client
+    (ec_mtp_data.py dump-live) writes hidden states of the live model without a second copy.
+
+    409 while oMLX has requests in flight on the engine (the client waits and retries) or no
+    Splash engine is loaded; the request counts as active meanwhile, so the model is not
+    evicted as idle."""
+    engine = _splash_engine()
+    if engine is None:
+        return JSONResponse({"state": "no_engine"}, status_code=409)
+    try:
+        body = dump_body(await request.json(), engine._repo_id)
+    except ValueError:
+        body = None
+    if body is None:
+        return JSONResponse({"state": "refused", "error": 'body must be {"prompt": [token ids], "ec_dump": {...}}'},
+                            status_code=400)
+    if engine.has_active_requests():
+        return JSONResponse({"state": "busy", "active": engine.active_request_count()}, status_code=409)
+    with engine.outside_requests():
+        reply = await engine._client.post("/v1/completions", json=body, timeout=DUMP_TIMEOUT_S)
+    try:
+        payload = reply.json()
+    except ValueError:
+        payload = {"text": reply.text[:500]}
+    return JSONResponse({"state": "done" if reply.is_success else "error", "status": reply.status_code,
+                         "reply": payload}, status_code=200 if reply.is_success else 502)
 
 
 @router.get("")

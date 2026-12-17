@@ -231,3 +231,75 @@ def test_organs_live_endpoint():
     assert live["positions_seen"] == 200 and live["positions_fired"] == 3
     assert live["organs"][0]["mode"] == "observe" and live["recent"][0]["fired"] == 3
     assert ec_training.live_organs([{"organs": {"loaded": []}}])["note"]
+
+
+class _Reply:
+    status_code, is_success = 200, True
+
+    def json(self):
+        return {"choices": [{"text": "x"}]}
+
+
+class _FakeSplash:
+    """The Splash engine as the dump route uses it: active requests, its client, outside_requests."""
+
+    def __init__(self, active=0):
+        self._repo_id, self.active, self.sent, self.during = "gemma", active, [], []
+        self._client = self
+
+    def benchmark_endpoint(self):
+        return {}
+
+    def has_active_requests(self):
+        return self.active > 0
+
+    def active_request_count(self):
+        return self.active
+
+    def outside_requests(self):
+        import contextlib
+
+        @contextlib.contextmanager
+        def counted():
+            self.active += 1
+            yield
+            self.active -= 1
+        return counted()
+
+    async def post(self, path, json, timeout):
+        self.sent.append((path, json))
+        self.during.append(self.active)
+        return _Reply()
+
+
+def test_dump_body_passes_only_prompt_and_ec_dump():
+    body = ec_training.dump_body({"prompt": [1, 2], "ec_dump": {"path": "/a", "positions": [1]},
+                                  "max_tokens": 99, "priority": "foreground", "model": "other"}, "gemma")
+    assert body == {"model": "gemma", "prompt": [1, 2], "max_tokens": 1, "temperature": 0, "priority": "background",
+                    "ec_dump": {"path": "/a", "positions": [1]}}
+    for bad in ({"prompt": "text", "ec_dump": {"path": "/a"}}, {"prompt": [], "ec_dump": {"path": "/a"}},
+                {"prompt": [1, -1], "ec_dump": {"path": "/a"}}, {"prompt": [1, True], "ec_dump": {"path": "/a"}},
+                {"prompt": [1], "ec_dump": "/a"}, {"prompt": [1]}, []):
+        assert ec_training.dump_body(bad, "gemma") is None, bad
+
+
+def test_dump_endpoint(monkeypatch):
+    app = FastAPI()
+    app.include_router(ec_training.router)
+    client = TestClient(app)
+    ok = {"prompt": [1, 2, 3], "ec_dump": {"path": "/tmp/x.mtpd", "positions": [0, 2]}}
+    monkeypatch.setattr(ec_training, "_splash_engine", lambda: None)
+    r = client.post("/admin/api/ec-training/dump", json=ok)
+    assert r.status_code == 409 and r.json()["state"] == "no_engine"
+    busy = _FakeSplash(active=2)
+    monkeypatch.setattr(ec_training, "_splash_engine", lambda: busy)
+    r = client.post("/admin/api/ec-training/dump", json=ok)
+    assert r.status_code == 409 and r.json() == {"state": "busy", "active": 2} and not busy.sent
+    idle = _FakeSplash()
+    monkeypatch.setattr(ec_training, "_splash_engine", lambda: idle)
+    assert client.post("/admin/api/ec-training/dump", json={"prompt": "x"}).status_code == 400
+    r = client.post("/admin/api/ec-training/dump", json=ok)
+    assert r.status_code == 200 and r.json()["state"] == "done" and r.json()["reply"]["choices"][0]["text"] == "x"
+    assert idle.sent == [("/v1/completions", ec_training.dump_body(ok, "gemma"))]
+    # counted as active while it runs, released after
+    assert idle.during == [1] and idle.active == 0
