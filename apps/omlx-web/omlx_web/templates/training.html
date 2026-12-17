@@ -2,107 +2,490 @@
 
 {% block title %}{{ t('training.title') }}{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ static('css/dashboard.css') }}">
+<style>
+    /* Native progress bar using theme.css tokens (dark-mode safe, no hardcoded colors) */
+    .training-progress {
+        appearance: none;
+        border: 0 solid;
+        overflow: clip;
+        border-radius: 9999px;
+        background-color: rgb(var(--palette-neutral-200));
+    }
+    [data-theme="dark"] .training-progress {
+        background-color: rgb(var(--palette-zinc-700));
+    }
+    .training-progress::-webkit-progress-bar {
+        background: transparent;
+    }
+    .training-progress::-webkit-progress-value {
+        background-color: var(--training-progress-fill, var(--btn-primary));
+        border-radius: 9999px;
+        transition: inline-size 0.3s ease;
+    }
+    .training-progress::-moz-progress-bar {
+        background-color: var(--training-progress-fill, var(--btn-primary));
+        border-radius: 9999px;
+        transition: inline-size 0.3s ease;
+    }
+    .training-progress--running {
+        --training-progress-fill: var(--info);
+    }
+    .training-progress--stale {
+        --training-progress-fill: var(--warning);
+    }
+    .training-progress--done {
+        --training-progress-fill: var(--success);
+    }
+
+    /* Sham organ rows: subtle tint and left marker without unsupported border-l-* utilities */
+    .organ-row--sham {
+        background-color: var(--bg-secondary);
+        box-shadow: inset 3px 0 0 rgb(var(--palette-violet-400));
+    }
+    .organ-table td {
+        vertical-align: top;
+    }
+
+    /* Native <details> summary reset */
+    .training-details > summary {
+        list-style: none;
+    }
+    .training-details > summary::-webkit-details-marker {
+        display: none;
+    }
+    .training-details[open] .training-details__chevron {
+        transform: rotate(90deg);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="min-h-screen bg-white" x-data="ecTraining()" x-init="start()">
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-        <div class="mb-8 flex items-start justify-between gap-4">
-            <div>
+<div class="min-h-screen bg-white relative" x-data="ecTraining()" x-init="start()">
+    <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div class="absolute inset-0 bg-grain z-0"></div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 relative z-10">
+        <!-- Page Header -->
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+            <div class="min-w-0">
                 <h2 class="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">{{ t('training.section_label') }}</h2>
-                <h3 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('training.heading') }}</h3>
-                <p class="text-sm text-neutral-500 mt-2">{{ t('training.description') }}</p>
+                <h1 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('training.heading') }}</h1>
+                <p class="text-sm text-neutral-500 mt-1.5">{{ t('training.description') }}</p>
             </div>
-            <a href="/admin/dashboard" class="px-4 py-1.5 rounded-full text-sm font-medium text-neutral-600 hover:text-neutral-900 flex items-center gap-1.5">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i>{{ t('training.back') }}
-            </a>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <div role="status" aria-live="polite"
+                     class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neutral-50 border border-neutral-200 text-xs text-neutral-600">
+                    <span class="w-2 h-2 rounded-full shrink-0"
+                          :class="error ? 'bg-red-500' : 'bg-green-500 animate-pulse'"></span>
+                    <span class="tabular-nums whitespace-nowrap"
+                          :title="data && data.now ? data.now : ''"
+                          x-text="statusSummaryText()"></span>
+                    <button type="button"
+                            @click="load()"
+                            title="{{ t('training.refresh') }}"
+                            aria-label="{{ t('training.refresh') }}"
+                            class="p-1 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <a href="/admin/dashboard"
+                   class="px-4 py-1.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-sm font-medium text-neutral-700 hover:text-neutral-900 transition-colors inline-flex items-center gap-1.5">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    {{ t('training.back') }}
+                </a>
+            </div>
         </div>
 
-        <div class="flex items-center gap-2 text-sm mb-4">
-            <span class="w-2 h-2 rounded-full" :class="error ? 'bg-red-500' : 'bg-green-500 animate-pulse'"></span>
-            <span class="text-neutral-500" x-text="error ? error : '{{ t('training.updated') }} ' + (data ? data.now : '')"></span>
+        <!-- Error Banner -->
+        <div x-show="error" x-cloak role="alert"
+             class="mb-6 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span x-text="error"></span>
+        </div>
+
+        <!-- Initial Loading -->
+        <div x-show="!data && !error"
+             class="bg-white rounded-2xl border border-neutral-200 px-6 py-8 text-center text-sm text-neutral-400">
+            {{ t('training.loading') }}
         </div>
 
         <template x-if="data">
         <div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
-                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.pause_window') }}</div>
-                    <div class="text-lg font-semibold" :class="data.pause_window.active ? 'text-amber-700' : 'text-neutral-900'"
-                         x-text="data.pause_window.active ? '{{ t('training.active') }}: ' + data.pause_window.phase : '{{ t('training.none') }}'"></div>
-                    <p class="text-sm text-neutral-500 mt-1" x-show="data.pause_window.active" x-text="data.pause_window.reason + ' · ' + data.pause_window.started"></p>
-                    <p class="text-sm text-neutral-500 mt-1" x-show="!data.pause_window.active && data.pause_window.last_result"
-                       x-text="data.pause_window.last_result ? '{{ t('training.last_window') }}: ' + data.pause_window.last_result.verdict + ' · ' + data.pause_window.last_result.ts : ''"></p>
-                </div>
-                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
-                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.served_model') }}</div>
-                    <div class="text-lg font-semibold"
-                         :class="data.served.state === 'loaded' ? 'text-green-700' : 'text-amber-700'"
-                         x-text="{loaded: '{{ t('training.model_loaded') }}', training: '{{ t('training.model_training') }}', unloaded: '{{ t('training.model_unloaded') }}'}[data.served.state]"></div>
-                    <p class="text-sm text-neutral-500 mt-1 break-all" x-text="data.served.loaded.join(', ')"></p>
-                </div>
-                <div class="bg-white rounded-2xl border border-neutral-200 p-5">
-                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.queues') }}</div>
-                    <template x-for="q in data.queues" :key="q.queue">
-                        <div class="text-sm mb-1">
-                            <span class="font-medium text-neutral-900" x-text="q.queue"></span>:
-                            <span :class="q.paused ? 'text-amber-700' : 'text-green-700'"
-                                  x-text="q.paused ? '{{ t('training.paused') }}' : '{{ t('training.running') }}'"></span>
-                            <p class="text-xs text-neutral-500 break-all" x-show="q.note" x-text="q.note"></p>
-                        </div>
-                    </template>
-                </div>
-                <div class="bg-white rounded-2xl border p-5" :class="currentTool() && currentTool().progress.stale ? 'border-amber-200 bg-amber-50' : 'border-neutral-200'">
-                    <div class="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">{{ t('training.current') }}</div>
+            <!-- (1) Status Header -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <!-- Current Tool -->
+                <div class="bg-white rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0"
+                     :class="currentMeta() && currentMeta().stale ? 'border-amber-300 bg-amber-50' : (currentMeta() && currentMeta().activeRunning ? 'border-blue-200' : 'border-neutral-200')">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.current') }}</span>
+                        <template x-if="currentMeta()">
+                            <span class="badge"
+                                  :class="currentMeta().stale ? 'bg-amber-50 text-amber-800 border-amber-300' : (currentMeta().activeRunning ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-neutral-100 text-neutral-600 border-neutral-200')"
+                                  x-text="currentMeta().stale ? window.t('training.stale_badge') : (currentMeta().activeRunning ? window.t('training.running') : window.t('training.idle'))"></span>
+                        </template>
+                        <template x-if="!currentMeta()">
+                            <span class="badge bg-neutral-100 text-neutral-600 border-neutral-200">{{ t('training.idle') }}</span>
+                        </template>
+                    </div>
                     <template x-if="currentTool()">
-                        <div>
-                            <div class="text-lg font-semibold text-neutral-900" x-text="currentTool().tool + ' · ' + (currentTool().progress.fields.phase || '')"></div>
-                            <div x-html="progressHtml(currentTool().progress)"></div>
+                        <div class="min-w-0 space-y-2">
+                            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span class="font-mono text-base font-semibold text-neutral-900 truncate"
+                                      :title="currentTool().tool"
+                                      x-text="currentTool().tool"></span>
+                                <span x-show="currentMeta().phase"
+                                      class="badge bg-neutral-100 text-neutral-600 border-neutral-200"
+                                      x-text="currentMeta().phase"></span>
+                            </div>
+                            <template x-if="currentMeta().ratio">
+                                <div class="space-y-1.5">
+                                    <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                                        <span class="font-medium text-neutral-700"
+                                              x-text="formatRatio(currentMeta().ratio) + ' (' + currentMeta().pct + '%)'"></span>
+                                        <span class="text-neutral-500"
+                                              x-text="[currentMeta().eta ? window.t('training.eta') + ' ' + (currentMeta().eta.est ? '~' : '') + duration(currentMeta().eta.s) : '', ago(currentMeta().displayAge)].filter(Boolean).join(' · ')"></span>
+                                    </div>
+                                    <progress class="w-full h-1.5 training-progress"
+                                              :class="currentMeta().stale ? 'training-progress--stale' : (currentMeta().activeRunning ? 'training-progress--running' : 'training-progress--done')"
+                                              :value="currentMeta().pct" max="100"
+                                              :aria-label="currentTool().tool"></progress>
+                                </div>
+                            </template>
+                            <p x-show="!currentMeta().ratio"
+                               class="text-xs text-neutral-500 tabular-nums"
+                               x-text="ago(currentMeta().displayAge) || window.t('training.none')"></p>
                         </div>
                     </template>
-                    <div x-show="!currentTool()" class="text-sm text-neutral-500">{{ t('training.none') }}</div>
+                    <div x-show="!currentTool()" class="text-lg font-semibold text-neutral-400">{{ t('training.none') }}</div>
                 </div>
-            </div>
 
-            <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-                <div class="px-6 py-4 bg-neutral-100 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.tools') }}</div>
-                <template x-for="tool in data.tools" :key="tool.tool">
-                    <div class="px-6 py-4 border-b border-neutral-200">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                            <span class="font-semibold text-neutral-900" x-text="tool.tool"></span>
-                            <span class="text-xs text-neutral-500" x-text="tool.last_ts"></span>
-                        </div>
-                        <div x-show="tool.progress" x-html="tool.progress ? progressHtml(tool.progress) : ''"></div>
-                        <template x-if="tool.result">
-                            <div class="text-sm mt-1">
-                                <span class="text-neutral-500">{{ t('training.last_result') }}:</span>
-                                <span class="font-semibold" :class="verdictClass(tool.result.fields.verdict)" x-text="tool.result.fields.verdict || '-'"></span>
-                                <span class="text-xs text-neutral-500" x-text="ago(tool.result.age_s)"></span>
-                                <div class="font-mono text-xs text-neutral-600 break-all" x-text="pairs(tool.result.fields)"></div>
+                <!-- Pause Window -->
+                <div class="bg-white rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0"
+                     :class="pauseWindow().active ? 'border-amber-300 bg-amber-50' : 'border-neutral-200'">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.pause_window') }}</span>
+                        <span class="badge"
+                              :class="pauseWindow().active ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-neutral-100 text-neutral-600 border-neutral-200'"
+                              x-text="pauseWindow().active ? window.t('training.active') : window.t('training.inactive')"></span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-lg font-semibold truncate"
+                             :class="pauseWindow().active ? 'text-amber-800' : 'text-neutral-900'"
+                             x-text="pauseWindow().active ? (pauseWindow().phase || window.t('training.active')) : window.t('training.none')"></div>
+                        <p x-show="pauseWindow().active"
+                           class="text-xs text-amber-700 mt-1 break-words tabular-nums"
+                           :title="pauseWindow().started || ''"
+                           x-text="[pauseWindow().reason, pauseWindow().started ? ago(ageFromIso(pauseWindow().started)) : ''].filter(Boolean).join(' · ')"></p>
+                        <p x-show="!pauseWindow().active && pauseWindow().last_result"
+                           class="text-xs text-neutral-500 mt-1 break-words tabular-nums"
+                           :title="pauseWindow().last_result ? (pauseWindow().last_result.ts || '') : ''"
+                           x-text="pauseLastSummary()"></p>
+                        <p x-show="!pauseWindow().active && !pauseWindow().last_result"
+                           class="text-xs text-neutral-400 mt-1">{{ t('training.inactive') }}</p>
+                    </div>
+                </div>
+
+                <!-- Queues -->
+                <div class="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.queues') }}</span>
+                        <span class="badge"
+                              :class="queuesSummaryTone()"
+                              x-text="queuesSummaryLabel()"></span>
+                    </div>
+                    <div class="space-y-2 min-w-0">
+                        <div x-show="!data.queues || !data.queues.length" class="text-sm text-neutral-400">{{ t('training.none') }}</div>
+                        <template x-for="q in (data.queues || [])" :key="q.queue">
+                            <div class="min-w-0">
+                                <div class="flex items-center justify-between gap-2 min-w-0">
+                                    <span class="text-xs font-medium text-neutral-800 truncate"
+                                          :title="q.queue"
+                                          x-text="q.queue"></span>
+                                    <span class="badge shrink-0"
+                                          :class="q.paused ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-green-50 text-green-700 border-green-200'"
+                                          x-text="q.paused ? window.t('training.paused') : window.t('training.running')"></span>
+                                </div>
+                                <p x-show="q.note" class="text-caption text-neutral-400 mt-0.5 break-words" x-text="q.note"></p>
                             </div>
                         </template>
-                        <template x-for="(d, i) in tool.details" :key="i">
-                            <div class="font-mono text-xs text-neutral-600 break-all" x-text="d.event + ': ' + pairs(d)"></div>
-                        </template>
                     </div>
-                </template>
+                </div>
+
+                <!-- Served Model -->
+                <div class="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.served_model') }}</span>
+                        <span class="badge"
+                              :class="servedBadgeClass()"
+                              x-text="servedStateLabel()"></span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-lg font-semibold"
+                             :class="servedTextClass()"
+                             x-text="servedStateLabel()"></div>
+                        <p class="font-mono text-xs text-neutral-500 mt-1 break-words"
+                           x-text="data.served && data.served.loaded && data.served.loaded.length ? data.served.loaded.join(', ') : window.t('training.none')"></p>
+                    </div>
+                </div>
             </div>
 
-            <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mt-6">
-                <div class="px-6 py-4 bg-neutral-100 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.organs') }}</div>
-                <div x-show="!data.organs || !data.organs.length" class="px-6 py-4 text-sm text-neutral-500">{{ t('training.none') }}</div>
-                <template x-for="o in (data.organs || [])" :key="o.run">
-                    <div class="px-6 py-3 border-b border-neutral-200 text-sm">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-semibold text-neutral-900" x-text="o.run"></span>
-                            <span x-show="o.sham" class="text-xs px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700">sham</span>
-                            <span class="font-semibold" :class="verdictClass(o.verdict)" x-text="o.verdict || '-'"></span>
-                            <span class="text-xs text-neutral-500" x-text="[o.gate + (o.standardize ? '+std' : ''), 'r' + o.rank, o.tools, 'seed ' + o.seed, o.params ? o.params + ' params' : '', o.saved].filter(Boolean).join(' · ')"></span>
-                        </div>
-                        <div class="font-mono text-xs text-neutral-600 mt-1" x-text="organSplits(o)"></div>
-                        <div class="text-xs mt-1" :class="o.change_heldout != null && o.max_change != null && o.change_heldout > o.max_change ? 'text-red-600' : 'text-neutral-500'"
-                             x-text="'{{ t('training.organ_change') }}: ' + (o.change_heldout == null ? '-' : (100 * o.change_heldout).toFixed(2) + '%') + (o.max_change != null ? ' / ' + (100 * o.max_change).toFixed(2) + '%' : '')"></div>
+            <!-- (2) Tools Section -->
+            <section class="mb-8" aria-labelledby="tools-section-heading">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="cpu" class="w-4 h-4 text-neutral-500"></i>
+                        <h2 id="tools-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.tools') }}</h2>
                     </div>
-                </template>
-            </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500 tabular-nums">
+                        <span x-show="toolCountSummary().running > 0"
+                              class="badge bg-blue-50 text-blue-700 border-blue-200"
+                              x-text="toolCountSummary().running + ' ' + window.t('training.running')"></span>
+                        <span x-show="toolCountSummary().stale > 0"
+                              class="badge bg-amber-50 text-amber-800 border-amber-300"
+                              x-text="toolCountSummary().stale + ' ' + window.t('training.stale_badge')"></span>
+                        <span x-text="visibleTools().length + ' / ' + (data.tools ? data.tools.length : 0)"></span>
+                    </div>
+                </div>
+
+                <div x-show="!data.tools || !data.tools.length"
+                     class="bg-white rounded-2xl border border-neutral-200 px-6 py-8 text-center text-sm text-neutral-400">
+                    {{ t('training.none') }}
+                </div>
+
+                <div x-show="visibleTools().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <template x-for="tool in visibleTools()" :key="tool.tool">
+                        <article class="bg-white rounded-2xl border p-4 sm:p-5 flex flex-col gap-3 min-w-0"
+                                 :class="toolCardClass(tool)"
+                                 x-data="{ get m() { return toolMeta(tool); } }">
+                            <!-- Card Header -->
+                            <div class="flex items-start justify-between gap-3 min-w-0">
+                                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                                    <span class="w-2 h-2 rounded-full shrink-0" :class="m.dotClass"></span>
+                                    <h3 class="font-mono text-sm font-semibold text-neutral-900 truncate"
+                                        :title="tool.tool"
+                                        x-text="tool.tool"></h3>
+                                    <span x-show="m.phase"
+                                          class="badge bg-neutral-100 text-neutral-600 border-neutral-200"
+                                          x-text="m.phase"></span>
+                                    <span x-show="m.sham"
+                                          class="badge bg-violet-50 text-violet-700 border-violet-200">{{ t('training.sham') }}</span>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span x-show="m.stale"
+                                          class="badge bg-amber-50 text-amber-800 border-amber-300"
+                                          :title="window.t('training.stale_after') + ' ' + duration(m.staleAfter)"
+                                          x-text="window.t('training.stale_badge')"></span>
+                                    <span x-show="!m.stale && m.activeRunning"
+                                          class="badge bg-blue-50 text-blue-700 border-blue-200"
+                                          x-text="window.t('training.running')"></span>
+                                    <span x-show="!m.stale && !m.activeRunning && m.verdict"
+                                          class="badge"
+                                          :class="verdictBadgeClass(m.verdict)"
+                                          x-text="m.verdict"></span>
+                                    <span class="text-xs text-neutral-500 tabular-nums whitespace-nowrap"
+                                          :title="tool.last_ts || ''"
+                                          x-text="ago(m.displayAge)"></span>
+                                </div>
+                            </div>
+
+                            <!-- Progress Block -->
+                            <template x-if="m.ratio">
+                                <div class="space-y-1.5">
+                                    <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs tabular-nums">
+                                        <span class="font-medium text-neutral-700"
+                                              x-text="formatRatio(m.ratio) + ' (' + m.pct + '%)'"></span>
+                                        <div class="flex items-center gap-2 text-neutral-500">
+                                            <span x-show="m.eta"
+                                                  x-text="window.t('training.eta') + ' ' + (m.eta && m.eta.est ? '~' : '') + (m.eta ? duration(m.eta.s) : '')"></span>
+                                            <span x-show="m.elapsedS != null"
+                                                  x-text="duration(m.elapsedS) + ' ' + window.t('training.elapsed')"></span>
+                                        </div>
+                                    </div>
+                                    <progress class="w-full h-2 training-progress"
+                                              :class="m.stale ? 'training-progress--stale' : (m.activeRunning ? 'training-progress--running' : 'training-progress--done')"
+                                              :value="m.pct" max="100"
+                                              :aria-label="tool.tool"></progress>
+                                </div>
+                            </template>
+
+                            <!-- Stale Callout -->
+                            <div x-show="m.stale"
+                                 class="flex items-center gap-1.5 text-xs text-amber-800 bg-amber-100 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span x-text="staleDetailText(m)"></span>
+                            </div>
+
+                            <!-- Reason Callout -->
+                            <div x-show="m.reason"
+                                 class="text-xs rounded-lg px-2.5 py-1.5 border break-words"
+                                 :class="isFailureVerdict(m.verdict) ? 'bg-red-50 border-red-200 text-red-700' : 'bg-neutral-50 border-neutral-200 text-neutral-700'"
+                                 x-text="m.reason"></div>
+
+                            <!-- Key Metrics -->
+                            <div x-show="m.metrics.length > 0" class="flex flex-wrap gap-1.5">
+                                <template x-for="kv in m.metrics" :key="kv.k">
+                                    <div class="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-100 text-xs max-w-full"
+                                         :title="kv.k + '=' + kv.full">
+                                        <span class="text-neutral-400 shrink-0" x-text="kv.k"></span>
+                                        <span class="font-mono font-medium text-neutral-800 tabular-nums truncate" x-text="kv.v"></span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Secondary Last Result line when running/progress is newer -->
+                            <div x-show="m.secondaryResult"
+                                 class="text-xs text-neutral-500 flex flex-wrap items-center gap-1.5 pt-1 border-t border-neutral-100 tabular-nums">
+                                <span class="text-neutral-400">{{ t('training.last_result') }}:</span>
+                                <span class="font-semibold"
+                                      :class="verdictTextClass(m.secondaryResult ? m.secondaryResult.verdict : '')"
+                                      x-text="m.secondaryResult ? (m.secondaryResult.verdict || '-') : ''"></span>
+                                <span x-show="m.secondaryResult && m.secondaryResult.age != null"
+                                      x-text="m.secondaryResult ? ago(m.secondaryResult.age) : ''"></span>
+                            </div>
+
+                            <!-- Collapsible Details -->
+                            <template x-if="tool.details && tool.details.length > 0">
+                                <details class="training-details pt-2 border-t border-neutral-100">
+                                    <summary class="flex items-center justify-between gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer select-none">
+                                        <span class="inline-flex items-center gap-1">
+                                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 transition-transform training-details__chevron"></i>
+                                            <span x-text="window.t('training.details') + ' (' + tool.details.length + ')'"></span>
+                                        </span>
+                                    </summary>
+                                    <div class="overflow-x-auto mt-2 border border-neutral-100 rounded-lg">
+                                        <table class="min-w-full text-xs">
+                                            <thead class="bg-neutral-50 text-neutral-500">
+                                                <tr>
+                                                    <template x-for="col in detailColumns(tool.details)" :key="col">
+                                                        <th class="px-2.5 py-1.5 text-left font-semibold whitespace-nowrap" x-text="col"></th>
+                                                    </template>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-neutral-100 text-neutral-700">
+                                                <template x-for="(row, idx) in tool.details" :key="idx">
+                                                    <tr class="hover:bg-neutral-50">
+                                                        <template x-for="col in detailColumns(tool.details)" :key="col">
+                                                            <td class="px-2.5 py-1.5 font-mono tabular-nums whitespace-nowrap"
+                                                                x-text="row[col] != null && row[col] !== '' ? row[col] : '—'"></td>
+                                                        </template>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </details>
+                            </template>
+                        </article>
+                    </template>
+                </div>
+
+                <!-- Collapsed No-Data Tools Line -->
+                <div x-show="noDataTools().length > 0"
+                     class="mt-3 px-4 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-400 break-words">
+                    <span class="font-medium text-neutral-500">{{ t('training.no_data_tools') }}:</span>
+                    <span class="font-mono ml-1" x-text="noDataTools().map(t => t.tool).join(', ')"></span>
+                </div>
+            </section>
+
+            <!-- (3) CORTEX Organs -->
+            <section class="bg-white rounded-2xl border border-neutral-200 overflow-hidden" aria-labelledby="organs-section-heading">
+                <div class="px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i data-lucide="layers" class="w-4 h-4 text-neutral-500 shrink-0"></i>
+                        <h2 id="organs-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.organs') }}</h2>
+                    </div>
+                    <span x-show="sortedOrgans().length > 0"
+                          class="text-xs text-neutral-500 tabular-nums"
+                          x-text="organCountSummary()"></span>
+                </div>
+
+                <div x-show="!sortedOrgans().length" class="px-6 py-8 text-center text-sm text-neutral-400">
+                    {{ t('training.none') }}
+                </div>
+
+                <div x-show="sortedOrgans().length > 0"
+                     class="overflow-x-auto"
+                     tabindex="0"
+                     role="region"
+                     aria-labelledby="organs-section-heading">
+                    <table class="min-w-full text-xs organ-table">
+                        <thead class="bg-neutral-50 text-neutral-500 uppercase tracking-wider border-b border-neutral-200">
+                            <tr>
+                                <th class="px-4 py-2.5 text-left font-semibold whitespace-nowrap">{{ t('training.organ_run') }}</th>
+                                <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{{ t('training.organ_verdict') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_train') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_held') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_heldtool') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_mcp') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap" title="{{ t('training.organ_change') }}">{{ t('training.organ_change_col') }}</th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.organ_fire') }}</th>
+                                <th class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.organ_saved') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-neutral-100 text-neutral-700">
+                            <template x-for="o in sortedOrgans()" :key="o.run + ':' + (o.saved || '')">
+                                <tr :class="o.sham ? 'organ-row--sham' : 'hover:bg-neutral-50'">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-mono text-sm font-semibold text-neutral-900 whitespace-nowrap" x-text="o.run"></span>
+                                            <span x-show="o.sham"
+                                                  class="badge bg-violet-50 text-violet-700 border-violet-200">{{ t('training.sham') }}</span>
+                                        </div>
+                                        <div class="text-caption text-neutral-400 mt-0.5 whitespace-nowrap tabular-nums"
+                                             x-text="organMetaLine(o)"></div>
+                                    </td>
+                                    <td class="px-3 py-3 whitespace-nowrap">
+                                        <span class="badge"
+                                              :class="verdictBadgeClass(o.verdict)"
+                                              x-text="o.verdict || '-'"></span>
+                                    </td>
+                                    <template x-for="s in ['train', 'held', 'heldtool', 'mcp']" :key="s">
+                                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
+                                            :title="splitTooltip(o, s)">
+                                            <template x-if="o.splits && o.splits[s]">
+                                                <div>
+                                                    <div class="inline-flex items-center justify-end gap-1">
+                                                        <span class="text-neutral-400" x-text="fmtTop1(o.splits[s].top1_base)"></span>
+                                                        <span class="text-neutral-400">→</span>
+                                                        <span :class="o.splits[s].top1_organ > o.splits[s].top1_base ? 'font-semibold text-neutral-900' : 'text-neutral-600'"
+                                                              x-text="fmtTop1(o.splits[s].top1_organ)"></span>
+                                                    </div>
+                                                    <div class="text-caption text-neutral-400"
+                                                         x-text="'(' + (o.splits[s].forks != null ? o.splits[s].forks : '-') + ')'"></div>
+                                                </div>
+                                            </template>
+                                            <template x-if="!o.splits || !o.splits[s]">
+                                                <span class="text-neutral-400">—</span>
+                                            </template>
+                                        </td>
+                                    </template>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                                        <span :class="gateClass(o.change_heldout, o.max_change)"
+                                              x-text="fmtRate(o.change_heldout)"></span>
+                                        <span x-show="o.max_change != null"
+                                              class="text-neutral-400"
+                                              x-text="' / ' + fmtRate(o.max_change)"></span>
+                                    </td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
+                                        :title="fireTooltip(o)">
+                                        <span :class="gateClass(organFireRate(o), o.max_fire)"
+                                              x-text="fmtRate(organFireRate(o))"></span>
+                                        <span x-show="o.max_fire != null"
+                                              class="text-neutral-400"
+                                              x-text="' / ' + fmtRate(o.max_fire)"></span>
+                                    </td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums text-neutral-500"
+                                        :title="o.saved || ''"
+                                        x-text="o.saved ? ago(ageFromIso(o.saved)) : '—'"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
         </template>
     </main>
@@ -110,67 +493,405 @@
 
 <script>
 function ecTraining() {
-    const HIDDEN = new Set(['ts', 'event', 'tool', 'tool_rev', 'verdict']);
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const PROGRESS_SKIP = new Set([
+        'ts', 'event', 'tool', 'tool_rev', 'verdict', 'phase',
+        'done', 'total', 'step', 'steps', 'budget', 'elapsed_s', 'eta_s', 'sham', 'reason'
+    ]);
+    const PRIORITY_KEYS = [
+        'loss', 'eval_ratio', 'peak_gb', 'written_gb', 'eval_s', 'last_s',
+        'ok', 'failed', 'rows', 'points', 'tokens', 'changed', 'in_flight',
+        'armed', 'cmd', 'label', 'check', 'head', 'form', 'shards', 'arm', 'lr', 'run_id'
+    ];
+    const SPLITS = ['train', 'held', 'heldtool', 'mcp'];
+
     return {
         data: null,
         error: '',
+        lastFetchedAt: null,
+        nowMs: Date.now(),
+
         start() {
             this.load();
             setInterval(() => this.load(), 5000);
+            setInterval(() => { this.nowMs = Date.now(); }, 1000);
         },
+
         async load() {
             try {
                 const r = await fetch('/admin/api/ec-training', {credentials: 'same-origin'});
                 if (r.status === 401) { window.location.href = '/admin'; return; }
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 this.data = await r.json();
+                this.lastFetchedAt = Date.now();
+                this.nowMs = this.lastFetchedAt;
                 this.error = '';
             } catch (e) {
-                this.error = '{{ t('training.error') }}: ' + e.message;
+                this.error = window.t('training.error') + ': ' + e.message;
             }
         },
-        currentTool() {
-            return this.data && this.data.tools.find(t => t.tool === this.data.current) || null;
+
+        statusSummaryText() {
+            if (this.error) return this.error;
+            if (!this.data) return window.t('training.loading');
+            if (this.lastFetchedAt != null) {
+                const age = Math.max(0, (this.nowMs - this.lastFetchedAt) / 1000);
+                return window.t('training.updated') + ' ' + this.ago(age);
+            }
+            return window.t('training.updated') + ' ' + (this.data.now || '');
         },
+
+        pauseWindow() {
+            return (this.data && this.data.pause_window) || {
+                active: false, phase: null, reason: null, started: null, last_result: null
+            };
+        },
+
+        pauseLastSummary() {
+            const lr = this.pauseWindow().last_result;
+            if (!lr) return '';
+            const age = lr.ts ? this.ago(this.ageFromIso(lr.ts)) : '';
+            return window.t('training.last_window') + ': ' + (lr.verdict || '-') + (age ? ' · ' + age : '');
+        },
+
+        queuesSummaryLabel() {
+            const qs = (this.data && this.data.queues) || [];
+            if (!qs.length) return window.t('training.none');
+            const paused = qs.filter(q => q.paused).length;
+            if (paused === qs.length) return paused + '/' + qs.length + ' ' + window.t('training.paused');
+            if (paused === 0) return qs.length + '/' + qs.length + ' ' + window.t('training.running');
+            return paused + ' ' + window.t('training.paused') + ' · ' + (qs.length - paused) + ' ' + window.t('training.running');
+        },
+
+        queuesSummaryTone() {
+            const qs = (this.data && this.data.queues) || [];
+            if (!qs.length) return 'bg-neutral-100 text-neutral-600 border-neutral-200';
+            return qs.some(q => q.paused)
+                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                : 'bg-green-50 text-green-700 border-green-200';
+        },
+
+        servedStateLabel() {
+            const state = this.data && this.data.served ? this.data.served.state : '';
+            if (state === 'loaded') return window.t('training.model_loaded');
+            if (state === 'training') return window.t('training.model_training');
+            return window.t('training.model_unloaded');
+        },
+
+        servedBadgeClass() {
+            const state = this.data && this.data.served ? this.data.served.state : '';
+            if (state === 'loaded') return 'bg-green-50 text-green-700 border-green-200';
+            if (state === 'training') return 'bg-amber-50 text-amber-700 border-amber-200';
+            return 'bg-neutral-100 text-neutral-600 border-neutral-200';
+        },
+
+        servedTextClass() {
+            const state = this.data && this.data.served ? this.data.served.state : '';
+            if (state === 'loaded') return 'text-green-700';
+            if (state === 'training') return 'text-amber-700';
+            return 'text-neutral-700';
+        },
+
+        currentTool() {
+            if (!this.data || !this.data.tools || !this.data.current) return null;
+            return this.data.tools.find(t => t.tool === this.data.current) || null;
+        },
+
+        currentMeta() {
+            const t = this.currentTool();
+            return t ? this.toolMeta(t) : null;
+        },
+
         duration(s) {
             const n = Number(s);
             if (!isFinite(n)) return '-';
-            return n >= 60 ? Math.floor(n / 60) + 'm ' + Math.round(n % 60) + 's' : Math.round(n) + 's';
+            const v = Math.max(0, Math.round(n));
+            if (v < 60) return v + ' s';
+            if (v < 3600) {
+                const m = Math.floor(v / 60), sec = v % 60;
+                return sec ? m + 'm ' + sec + 's' : m + 'm';
+            }
+            if (v < 86400) {
+                const h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60);
+                return m ? h + 'h ' + m + 'm' : h + 'h';
+            }
+            const d = Math.floor(v / 86400), h = Math.floor((v % 86400) / 3600);
+            return h ? d + 'd ' + h + 'h' : d + 'd';
         },
+
         ago(s) {
-            return s == null ? '' : this.duration(s) + ' {{ t('training.ago') }}';
+            if (s == null || !isFinite(Number(s))) return '';
+            return this.duration(Math.max(0, Number(s))) + ' ' + window.t('training.ago');
         },
-        pairs(fields) {
-            return Object.entries(fields).filter(([k]) => !HIDDEN.has(k))
-                .map(([k, v]) => k + '=' + (v.length > 160 ? v.slice(0, 160) + '...' : v)).join(' ');
+
+        ageFromIso(iso) {
+            if (!iso) return null;
+            const ref = this.data && this.data.now ? Date.parse(this.data.now) : Date.now();
+            const t = Date.parse(iso);
+            if (!isFinite(ref) || !isFinite(t)) return null;
+            return Math.max(0, (ref - t) / 1000);
         },
-        organSplits(o) {
-            const pct = v => v == null ? '-' : Math.round(100 * v) + '%';
-            return ['train', 'held', 'heldtool', 'mcp'].filter(s => o.splits[s])
-                .map(s => s + ' ' + pct(o.splits[s].top1_base) + '→' + pct(o.splits[s].top1_organ) + ' (' + o.splits[s].forks + ')')
-                .join('   ');
+
+        toolRatio(f) {
+            if (!f) return null;
+            const pairs = [
+                ['done', 'total'],
+                ['step', 'steps'],
+                ['step', 'budget'],
+            ];
+            for (const [a, b] of pairs) {
+                if (f[a] != null && f[b] != null) {
+                    const cur = Number(f[a]), max = Number(f[b]);
+                    if (isFinite(cur) && isFinite(max) && max > 0) {
+                        return { cur, max };
+                    }
+                }
+            }
+            return null;
         },
-        verdictClass(v) {
-            v = String(v || '').toLowerCase();
-            if (v === 'ok' || v === 'pass') return 'text-green-700';
-            if (v.startsWith('fail') || v === 'no_result') return 'text-red-600';
+
+        formatRatio(r) {
+            if (!r) return '';
+            return Math.round(r.cur).toLocaleString() + ' / ' + Math.round(r.max).toLocaleString();
+        },
+
+        toolMeta(tool) {
+            const p = tool.progress;
+            const r = tool.result;
+            const pf = p && p.fields ? p.fields : null;
+            const rf = r && r.fields ? r.fields : null;
+            const ratio = this.toolRatio(pf);
+            const pct = ratio ? Math.min(100, Math.max(0, Math.round(100 * ratio.cur / ratio.max))) : 0;
+
+            let resultIsNewer = false;
+            if (r && p) {
+                if (rf && rf.ts && pf && pf.ts) {
+                    resultIsNewer = rf.ts >= pf.ts;
+                } else if (r.age_s != null && p.age_s != null) {
+                    resultIsNewer = r.age_s <= p.age_s;
+                }
+            } else if (r && !p) {
+                resultIsNewer = true;
+            }
+
+            const running = Boolean(p && (p.running || (!resultIsNewer && ratio && ratio.cur < ratio.max)));
+            const staleAfter = Number((this.data && this.data.stale_after_s) != null ? this.data.stale_after_s : 120);
+            const stale = Boolean(p && (p.stale || (running && p.age_s != null && p.age_s > staleAfter && p.age_s <= 86400)));
+            const activeRunning = Boolean(running && !stale && (p.age_s == null || p.age_s <= staleAfter));
+
+            let eta = null;
+            if (pf && pf.eta_s != null && isFinite(Number(pf.eta_s)) && Number(pf.eta_s) > 0) {
+                eta = { s: Number(pf.eta_s), est: false };
+            } else if (activeRunning && ratio && ratio.cur > 0 && ratio.cur < ratio.max && pf && Number(pf.elapsed_s) > 0) {
+                eta = { s: Number(pf.elapsed_s) * (ratio.max - ratio.cur) / ratio.cur, est: true };
+            }
+
+            const elapsedS = pf && pf.elapsed_s != null && isFinite(Number(pf.elapsed_s)) ? Number(pf.elapsed_s) : null;
+            const displayAge = !resultIsNewer && p && p.age_s != null
+                ? p.age_s
+                : (r && r.age_s != null ? r.age_s : (p && p.age_s != null ? p.age_s : this.ageFromIso(tool.last_ts)));
+
+            const primaryFields = resultIsNewer ? (rf || pf) : (pf || rf);
+            const metrics = this.extractMetrics(primaryFields);
+            const verdict = rf && rf.verdict ? rf.verdict : null;
+            const phase = (pf && pf.phase) || (rf && rf.cmd) || null;
+            const sham = Boolean(pf && String(pf.sham).toLowerCase() === 'true');
+            const reason = rf && rf.reason ? rf.reason : null;
+            const secondaryResult = !resultIsNewer && r
+                ? { verdict: verdict, age: r.age_s }
+                : null;
+
+            let dotClass = 'bg-neutral-300';
+            if (stale) dotClass = 'bg-amber-400';
+            else if (activeRunning) dotClass = 'bg-blue-500 animate-pulse';
+            else if (this.isFailureVerdict(verdict)) dotClass = 'bg-red-500';
+            else if (verdict === 'ok' || verdict === 'pass' || verdict === 'on') dotClass = 'bg-green-500';
+
+            return {
+                ratio, pct, running, stale, staleAfter, activeRunning, eta, elapsedS,
+                displayAge, metrics, verdict, phase, sham, reason, secondaryResult,
+                dotClass, progressAge: p ? p.age_s : null
+            };
+        },
+
+        extractMetrics(fields) {
+            if (!fields) return [];
+            const order = new Map(PRIORITY_KEYS.map((k, i) => [k, i]));
+            const entries = Object.entries(fields)
+                .filter(([k, v]) => !PROGRESS_SKIP.has(k) && v !== '' && v != null)
+                .sort(([a], [b]) => {
+                    const ia = order.has(a) ? order.get(a) : 999;
+                    const ib = order.has(b) ? order.get(b) : 999;
+                    return ia - ib;
+                });
+            return entries.map(([k, v]) => {
+                const full = String(v);
+                const short = full.length > 48 ? '...' + full.slice(-45) : full;
+                return { k, v: short, full };
+            });
+        },
+
+        staleDetailText(m) {
+            if (m.progressAge != null) {
+                return window.t('training.stale') + ' (' + this.duration(m.progressAge) + ' / ' + window.t('training.stale_after') + ' ' + this.duration(m.staleAfter) + ')';
+            }
+            return window.t('training.stale');
+        },
+
+        visibleTools() {
+            const tools = (this.data && this.data.tools) || [];
+            const withData = tools.filter(t => t.progress || t.result || (t.details && t.details.length));
+            return withData.slice().sort((a, b) => {
+                const ma = this.toolMeta(a), mb = this.toolMeta(b);
+                const rank = m => m.activeRunning ? 0 : (m.stale ? 1 : 2);
+                const ra = rank(ma), rb = rank(mb);
+                if (ra !== rb) return ra - rb;
+                return String(b.last_ts || '').localeCompare(String(a.last_ts || ''));
+            });
+        },
+
+        noDataTools() {
+            const tools = (this.data && this.data.tools) || [];
+            return tools.filter(t => !t.progress && !t.result && !(t.details && t.details.length));
+        },
+
+        toolCountSummary() {
+            const list = this.visibleTools();
+            let running = 0, stale = 0;
+            for (const t of list) {
+                const m = this.toolMeta(t);
+                if (m.activeRunning) running++;
+                if (m.stale) stale++;
+            }
+            return { running, stale };
+        },
+
+        toolCardClass(tool) {
+            const m = this.toolMeta(tool);
+            if (m.stale) return 'border-amber-300 bg-amber-50';
+            if (m.activeRunning) return 'border-blue-200';
+            if (this.isFailureVerdict(m.verdict)) return 'border-red-200';
+            return 'border-neutral-200';
+        },
+
+        detailColumns(details) {
+            if (!details || !details.length) return [];
+            const keys = [];
+            const seen = new Set();
+            for (const row of details) {
+                for (const k of Object.keys(row)) {
+                    if (k === 'ts' || k === 'event' || seen.has(k)) continue;
+                    seen.add(k);
+                    keys.push(k);
+                }
+            }
+            return keys;
+        },
+
+        isFailureVerdict(v) {
+            const s = String(v || '').toLowerCase();
+            return s.startsWith('fail') || s === 'error' || s === 'no_result' || s === 'control_failed';
+        },
+
+        verdictBadgeClass(v) {
+            const s = String(v || '').toLowerCase();
+            if (s === 'ok' || s === 'pass' || s === 'on') return 'bg-green-50 text-green-700 border-green-200';
+            if (s === 'gate_failed' || s === 'dry-run') return 'bg-amber-50 text-amber-700 border-amber-200';
+            if (this.isFailureVerdict(s)) return 'bg-red-50 text-red-700 border-red-200';
+            return 'bg-neutral-100 text-neutral-600 border-neutral-200';
+        },
+
+        verdictTextClass(v) {
+            const s = String(v || '').toLowerCase();
+            if (s === 'ok' || s === 'pass' || s === 'on') return 'text-green-700';
+            if (s === 'gate_failed' || s === 'dry-run') return 'text-amber-700';
+            if (this.isFailureVerdict(s)) return 'text-red-600';
             return 'text-neutral-900';
         },
-        progressHtml(p) {
-            const f = p.fields;
-            const done = Number(f.done), total = Number(f.total);
-            const pct = total > 0 ? Math.min(100, Math.round(100 * done / total)) : 0;
-            const parts = [f.phase || ''];
-            if (total > 0) parts.push(f.done + '/' + f.total);
-            if (f.eta_s != null) parts.push('{{ t('training.eta') }} ' + this.duration(f.eta_s));
-            parts.push(this.ago(p.age_s));
-            let html = '<div class="text-sm text-neutral-600">' + esc(parts.filter(Boolean).join(' · ')) + '</div>';
-            if (total > 0) {
-                html += '<div class="h-2 bg-neutral-100 rounded-full mt-1"><div class="h-2 bg-neutral-900 rounded-full" style="width:' + pct + '%"></div></div>';
+
+        sortedOrgans() {
+            const list = (this.data && this.data.organs) || [];
+            return list.slice().sort((a, b) => String(b.saved || '').localeCompare(String(a.saved || '')));
+        },
+
+        organCountSummary() {
+            const list = this.sortedOrgans();
+            const ok = list.filter(o => String(o.verdict || '').toLowerCase() === 'ok').length;
+            return list.length + ' ' + window.t('training.organ_runs') + ' · ' + ok + ' ok';
+        },
+
+        fmtCompactInt(n) {
+            if (n == null || !isFinite(Number(n))) return '';
+            const v = Number(n);
+            if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+            return String(v);
+        },
+
+        organMetaLine(o) {
+            const parts = [
+                (o.gate || 'relu') + (o.standardize ? '+std' : ''),
+                o.rank != null ? 'r' + o.rank : '',
+                o.seed != null ? window.t('training.seed') + ' ' + o.seed : '',
+                o.params != null ? this.fmtCompactInt(o.params) + ' ' + window.t('training.params') : '',
+                o.tools && o.tools !== 'all' ? o.tools : '',
+                o.mix ? o.mix : '',
+            ];
+            return parts.filter(Boolean).join(' · ');
+        },
+
+        fmtTop1(v) {
+            if (v == null || !isFinite(Number(v))) return '-';
+            return (100 * Number(v)).toFixed(1).replace(/\.0$/, '') + '%';
+        },
+
+        fmtRate(v) {
+            if (v == null || !isFinite(Number(v))) return '—';
+            const pct = 100 * Number(v);
+            if (pct === 0) return '0%';
+            if (pct < 0.1) return pct.toFixed(3) + '%';
+            if (pct < 10) return pct.toFixed(2) + '%';
+            return pct.toFixed(1) + '%';
+        },
+
+        organFireRate(o) {
+            if (!o) return null;
+            if (o.fire_heldout != null) return o.fire_heldout;
+            if (o.fire_rate != null) return o.fire_rate;
+            if (!o.splits) return null;
+            let best = null;
+            for (const [name, sp] of Object.entries(o.splits)) {
+                if (name === 'train' || !sp || sp.fire_rate == null) continue;
+                if (best == null || sp.fire_rate > best) best = sp.fire_rate;
             }
-            if (p.stale) html += '<div class="text-sm text-amber-700 mt-1">{{ t('training.stale') }}</div>';
-            return html;
+            return best;
+        },
+
+        gateClass(val, maxVal) {
+            if (val == null || maxVal == null) return 'text-neutral-700';
+            return Number(val) > Number(maxVal)
+                ? 'text-red-600 font-semibold'
+                : 'text-green-700 font-semibold';
+        },
+
+        splitTooltip(o, s) {
+            const sp = o && o.splits ? o.splits[s] : null;
+            if (!sp) return '';
+            const parts = [
+                s + ' (' + (sp.forks != null ? sp.forks : '-') + ' forks)',
+                'top1 ' + this.fmtTop1(sp.top1_base) + '→' + this.fmtTop1(sp.top1_organ),
+            ];
+            if (sp.pair_base != null || sp.pair_organ != null) {
+                parts.push('pair ' + this.fmtTop1(sp.pair_base) + '→' + this.fmtTop1(sp.pair_organ));
+            }
+            if (sp.change_rate != null) parts.push('change ' + this.fmtRate(sp.change_rate));
+            if (sp.fire_rate != null) parts.push('fire ' + this.fmtRate(sp.fire_rate));
+            return parts.join(' · ');
+        },
+
+        fireTooltip(o) {
+            if (!o || !o.splits) return '';
+            return SPLITS.filter(s => o.splits[s] && o.splits[s].fire_rate != null)
+                .map(s => s + ' ' + this.fmtRate(o.splits[s].fire_rate))
+                .join(' · ');
         },
     };
 }
