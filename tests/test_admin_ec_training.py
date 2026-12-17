@@ -195,25 +195,48 @@ ORGAN = {
 }
 
 
+ORGAN_WITH_FIRE = {
+    "tool_rev": "3",
+    "args": {"run_id": "fire-s0", "sham": False, "rank": 4, "gate": "relu", "standardize": True, "tools": "",
+             "seed": 0, "max_change": 0.002, "max_fire": 0.02},
+    "train": {"n_params": 22532, "forks": 31},
+    "verdict": "ok",
+    "summary": {"split": [
+        {"split": "train", "forks": 31, "nonfork": 4613, "top1_base": 0.065, "top1_organ": 1.0,
+         "change_rate": 0.005, "fire_rate": 0.99},
+        {"split": "held", "forks": 11, "nonfork": 1000, "top1_base": 0.0, "top1_organ": 0.5,
+         "change_rate": 0.001, "fire_rate": 0.04},
+        {"split": "mcp", "forks": 5, "nonfork": 3000, "top1_base": 0.0, "top1_organ": 0.2,
+         "change_rate": 0.0, "fire_rate": 0.0},
+    ]},
+}
+
+
 def test_organs(tmp_path):
     import json
 
     heads = tmp_path / "heads"
     (heads / "cortex-std-s0").mkdir(parents=True)
     (heads / "cortex-std-s0" / "organ.json").write_text(json.dumps(ORGAN))
+    (heads / "cortex-fire-s0").mkdir(parents=True)
+    (heads / "cortex-fire-s0" / "organ.json").write_text(json.dumps(ORGAN_WITH_FIRE))
     (heads / "cortex-broken").mkdir()
     (heads / "cortex-broken" / "organ.json").write_text("{not json")
     (heads / "other").mkdir()
-    rows = ec_training.organs(heads)
-    assert [r["run"] for r in rows] == ["std-s0"]
-    r = rows[0]
+    rows = {r["run"]: r for r in ec_training.organs(heads)}
+    assert set(rows) == {"std-s0", "fire-s0"}
+    r = rows["std-s0"]
     assert r["verdict"] == "gate_failed" and r["standardize"] and r["tools"] == "all"
     assert r["splits"]["held"]["top1_organ"] == 0.182
     # held-out change = non-train splits weighted by non-fork positions: 0.004*1000 / 4000
     assert r["change_heldout"] == 0.001
+    assert r["fire_heldout"] is None and r["max_fire"] is None
+    rf = rows["fire-s0"]
+    # held-out fire ignores train (0.99) and weights non-train splits by nonfork: 0.04*1000 / 4000
+    assert rf["fire_heldout"] == 0.01 and rf["max_fire"] == 0.02
     assert ec_training.organs(tmp_path / "missing") == []
     state = ec_training.collect(tmp_path / "logs", (), [], NOW, heads)
-    assert state["organs"][0]["run"] == "std-s0"
+    assert {o["run"] for o in state["organs"]} == {"std-s0", "fire-s0"}
 
 
 def test_organs_live_endpoint():

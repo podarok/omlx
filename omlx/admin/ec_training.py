@@ -160,7 +160,7 @@ def organ_summary(meta: dict) -> dict:
     """One organ run: arm, per-split accuracy base vs organ, held-out change rate, verdict."""
     args = meta.get("args") or {}
     splits = {}
-    nonfork = changed = 0.0
+    nonfork = changed = nonfork_fire = fired = 0.0
     for s in (meta.get("summary") or {}).get("split") or []:
         name = s.get("split")
         splits[name] = {
@@ -170,6 +170,9 @@ def organ_summary(meta: dict) -> dict:
         if name != "train" and s.get("nonfork"):
             nonfork += s["nonfork"]
             changed += (s.get("change_rate") or 0) * s["nonfork"]
+            if s.get("fire_rate") is not None:
+                nonfork_fire += s["nonfork"]
+                fired += s["fire_rate"] * s["nonfork"]
     return {
         "run": args.get("run_id"),
         "sham": bool(args.get("sham")),
@@ -184,6 +187,8 @@ def organ_summary(meta: dict) -> dict:
         "verdict": meta.get("verdict"),
         "change_heldout": round(changed / nonfork, 5) if nonfork else None,
         "max_change": args.get("max_change"),
+        "fire_heldout": round(fired / nonfork_fire, 5) if nonfork_fire else None,
+        "max_fire": args.get("max_fire"),
         "splits": splits,
         "tool_rev": meta.get("tool_rev"),
     }

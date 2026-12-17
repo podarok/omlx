@@ -58,13 +58,154 @@
     .training-details[open] .training-details__chevron {
         transform: rotate(90deg);
     }
+
+    /* Contextual hint triggers (keyboard reachable, dotted underline / badge) */
+    .hint-term {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+        text-align: inherit;
+        cursor: help;
+        border-radius: 0.25rem;
+    }
+    .hint-term__label {
+        text-decoration-line: underline;
+        text-decoration-style: dotted;
+        text-decoration-color: var(--border-normal);
+        text-underline-offset: 3px;
+    }
+    .hint-term:hover .hint-term__label,
+    .hint-term:focus-visible .hint-term__label {
+        text-decoration-color: var(--text-primary);
+    }
+    .hint-term__icon {
+        width: 0.85em;
+        height: 0.85em;
+        flex-shrink: 0;
+        opacity: 0.55;
+        transition: opacity 0.15s ease;
+    }
+    .hint-term:hover .hint-term__icon,
+    .hint-term:focus-visible .hint-term__icon {
+        opacity: 1;
+    }
+    .hint-badge {
+        cursor: help;
+        font-family: inherit;
+    }
+    .hint-chip {
+        cursor: help;
+        text-align: left;
+    }
+    .hint-term:focus-visible,
+    .hint-badge:focus-visible,
+    .hint-chip:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 2px;
+    }
+
+    /* Floating accessible popover outside scroll/overflow containers */
+    .training-popover {
+        position: fixed;
+        z-index: 60;
+        max-width: 22rem;
+        padding: 0.625rem 0.75rem;
+        border-radius: 0.625rem;
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-normal);
+        box-shadow: 0 10px 25px -5px rgb(var(--palette-black) / 0.16);
+        font-size: 0.75rem;
+        line-height: 1.45;
+        pointer-events: none;
+    }
+    [data-theme="dark"] .training-popover {
+        background-color: var(--bg-secondary);
+        box-shadow: 0 12px 28px -4px rgb(var(--palette-black) / 0.55);
+    }
+    .training-popover__raw {
+        margin-top: 0.375rem;
+        padding-top: 0.375rem;
+        border-top: 1px solid var(--border-faint);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.6875rem;
+        color: var(--text-tertiary);
+        word-break: break-word;
+    }
 </style>
 {% endblock %}
 
+{% macro hint_term(label_expr, hint_expr, raw_expr="''", extra_class="") %}
+<button type="button"
+        class="hint-term {{ extra_class }}"
+        :title="{{ hint_expr }}"
+        :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+        @mouseenter="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @keydown.escape.stop="closeHint()">
+    <span class="hint-term__label" x-text="{{ label_expr }}"></span>
+    <svg class="hint-term__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+    </svg>
+</button>
+{% endmacro %}
+
+{% macro static_hint(label_text, hint_text, raw_text='', extra_class='') %}
+<button type="button"
+        class="hint-term {{ extra_class }}"
+        title="{{ hint_text }}"
+        :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @keydown.escape.stop="closeHint()">
+    <span class="hint-term__label">{{ label_text }}</span>
+    <svg class="hint-term__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+    </svg>
+</button>
+{% endmacro %}
+
 {% block content %}
-<div class="min-h-screen bg-white relative" x-data="ecTraining()" x-init="start()">
+<div class="min-h-screen bg-white relative"
+     x-data="ecTraining()"
+     x-init="start()"
+     @keydown.escape.window="closeHint()"
+     @scroll.window.passive="closeHint()"
+     @click.window="closeHint()">
     <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div class="absolute inset-0 bg-grain z-0"></div>
+    </div>
+
+    <!-- Accessible contextual hint popover -->
+    <div id="training-hint-popover"
+         x-ref="hintPopover"
+         x-show="hint.open"
+         x-cloak
+         role="tooltip"
+         class="training-popover"
+         :style="hint.style">
+        <div x-text="hint.text"></div>
+        <div x-show="hint.raw" class="training-popover__raw" x-text="hint.raw"></div>
     </div>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 relative z-10">
@@ -120,25 +261,53 @@
                 <div class="bg-white rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0"
                      :class="currentMeta() && currentMeta().stale ? 'border-amber-300 bg-amber-50' : (currentMeta() && currentMeta().activeRunning ? 'border-blue-200' : 'border-neutral-200')">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.current') }}</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                            {{ static_hint(t('training.current'), t('training.current_hint')) }}
+                        </span>
                         <template x-if="currentMeta()">
-                            <span class="badge"
-                                  :class="currentMeta().stale ? 'bg-amber-50 text-amber-800 border-amber-300' : (currentMeta().activeRunning ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-neutral-100 text-neutral-600 border-neutral-200')"
-                                  x-text="currentMeta().stale ? window.t('training.stale_badge') : (currentMeta().activeRunning ? window.t('training.running') : window.t('training.idle'))"></span>
+                            <button type="button"
+                                    class="badge hint-badge"
+                                    :class="currentMeta().stale ? 'bg-amber-50 text-amber-800 border-amber-300' : (currentMeta().activeRunning ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-neutral-100 text-neutral-600 border-neutral-200')"
+                                    :title="currentMeta().stale ? staleHint(currentMeta().staleAfter) : (currentMeta().activeRunning ? window.t('training.running_hint') : window.t('training.idle_hint'))"
+                                    :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                    @mouseenter="showHint($el, currentMeta().stale ? staleHint(currentMeta().staleAfter) : (currentMeta().activeRunning ? window.t('training.running_hint') : window.t('training.idle_hint')))"
+                                    @mouseleave="hideHint($el)"
+                                    @focus="showHint($el, currentMeta().stale ? staleHint(currentMeta().staleAfter) : (currentMeta().activeRunning ? window.t('training.running_hint') : window.t('training.idle_hint')))"
+                                    @blur="hideHint($el)"
+                                    @click.stop="toggleHint($el, currentMeta().stale ? staleHint(currentMeta().staleAfter) : (currentMeta().activeRunning ? window.t('training.running_hint') : window.t('training.idle_hint')))"
+                                    x-text="currentMeta().stale ? window.t('training.stale_badge') : (currentMeta().activeRunning ? window.t('training.running') : window.t('training.idle'))"></button>
                         </template>
                         <template x-if="!currentMeta()">
-                            <span class="badge bg-neutral-100 text-neutral-600 border-neutral-200">{{ t('training.idle') }}</span>
+                            <button type="button"
+                                    class="badge hint-badge bg-neutral-100 text-neutral-600 border-neutral-200"
+                                    title="{{ t('training.idle_hint') }}"
+                                    :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                    @mouseenter="showHint($el, window.t('training.idle_hint'))"
+                                    @mouseleave="hideHint($el)"
+                                    @focus="showHint($el, window.t('training.idle_hint'))"
+                                    @blur="hideHint($el)"
+                                    @click.stop="toggleHint($el, window.t('training.idle_hint'))">{{ t('training.idle') }}</button>
                         </template>
                     </div>
                     <template x-if="currentTool()">
                         <div class="min-w-0 space-y-2">
-                            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span class="font-mono text-base font-semibold text-neutral-900 truncate"
-                                      :title="currentTool().tool"
-                                      x-text="currentTool().tool"></span>
-                                <span x-show="currentMeta().phase"
-                                      class="badge bg-neutral-100 text-neutral-600 border-neutral-200"
-                                      x-text="currentMeta().phase"></span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    {{ hint_term("toolLabel(currentTool().tool)", "toolHint(currentTool().tool)", "toolRaw(currentTool().tool)", "text-base font-semibold text-neutral-900 min-w-0 text-left") }}
+                                    <button type="button"
+                                            x-show="currentMeta().phase"
+                                            class="badge hint-badge bg-neutral-100 text-neutral-600 border-neutral-200"
+                                            :title="phaseHint(currentMeta().phase)"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, phaseHint(currentMeta().phase), currentMeta().phase)"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, phaseHint(currentMeta().phase), currentMeta().phase)"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, phaseHint(currentMeta().phase), currentMeta().phase)"
+                                            x-text="phaseLabel(currentMeta().phase)"></button>
+                                </div>
+                                <div class="font-mono text-caption text-neutral-400 truncate mt-0.5"
+                                     x-text="currentTool().tool"></div>
                             </div>
                             <template x-if="currentMeta().ratio">
                                 <div class="space-y-1.5">
@@ -151,7 +320,7 @@
                                     <progress class="w-full h-1.5 training-progress"
                                               :class="currentMeta().stale ? 'training-progress--stale' : (currentMeta().activeRunning ? 'training-progress--running' : 'training-progress--done')"
                                               :value="currentMeta().pct" max="100"
-                                              :aria-label="currentTool().tool"></progress>
+                                              :aria-label="toolLabel(currentTool().tool)"></progress>
                                 </div>
                             </template>
                             <p x-show="!currentMeta().ratio"
@@ -166,23 +335,47 @@
                 <div class="bg-white rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0"
                      :class="pauseWindow().active ? 'border-amber-300 bg-amber-50' : 'border-neutral-200'">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.pause_window') }}</span>
-                        <span class="badge"
-                              :class="pauseWindow().active ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-neutral-100 text-neutral-600 border-neutral-200'"
-                              x-text="pauseWindow().active ? window.t('training.active') : window.t('training.inactive')"></span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                            {{ static_hint(t('training.pause_window'), t('training.pause_window_hint')) }}
+                        </span>
+                        <button type="button"
+                                class="badge hint-badge"
+                                :class="pauseWindow().active ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-neutral-100 text-neutral-600 border-neutral-200'"
+                                :title="pauseWindow().active ? window.t('training.active_hint') : window.t('training.inactive_hint')"
+                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                @mouseenter="showHint($el, pauseWindow().active ? window.t('training.active_hint') : window.t('training.inactive_hint'))"
+                                @mouseleave="hideHint($el)"
+                                @focus="showHint($el, pauseWindow().active ? window.t('training.active_hint') : window.t('training.inactive_hint'))"
+                                @blur="hideHint($el)"
+                                @click.stop="toggleHint($el, pauseWindow().active ? window.t('training.active_hint') : window.t('training.inactive_hint'))"
+                                x-text="pauseWindow().active ? window.t('training.active') : window.t('training.inactive')"></button>
                     </div>
                     <div class="min-w-0">
                         <div class="text-lg font-semibold truncate"
                              :class="pauseWindow().active ? 'text-amber-800' : 'text-neutral-900'"
-                             x-text="pauseWindow().active ? (pauseWindow().phase || window.t('training.active')) : window.t('training.none')"></div>
+                             x-text="pauseWindow().active ? (pauseWindow().phase ? phaseLabel(pauseWindow().phase) : window.t('training.active')) : window.t('training.none')"></div>
                         <p x-show="pauseWindow().active"
                            class="text-xs text-amber-700 mt-1 break-words tabular-nums"
                            :title="pauseWindow().started || ''"
                            x-text="[pauseWindow().reason, pauseWindow().started ? ago(ageFromIso(pauseWindow().started)) : ''].filter(Boolean).join(' · ')"></p>
-                        <p x-show="!pauseWindow().active && pauseWindow().last_result"
-                           class="text-xs text-neutral-500 mt-1 break-words tabular-nums"
-                           :title="pauseWindow().last_result ? (pauseWindow().last_result.ts || '') : ''"
-                           x-text="pauseLastSummary()"></p>
+                        <div x-show="!pauseWindow().active && pauseWindow().last_result"
+                             class="text-xs text-neutral-500 mt-1 flex flex-wrap items-center gap-1.5 tabular-nums"
+                             :title="pauseWindow().last_result ? (pauseWindow().last_result.ts || '') : ''">
+                            <span>{{ t('training.last_window') }}:</span>
+                            <button type="button"
+                                    class="badge hint-badge"
+                                    :class="verdictBadgeClass(pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"
+                                    :title="verdictHint(pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"
+                                    :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                    @mouseenter="showHint($el, verdictHint(pauseWindow().last_result ? pauseWindow().last_result.verdict : ''), pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"
+                                    @mouseleave="hideHint($el)"
+                                    @focus="showHint($el, verdictHint(pauseWindow().last_result ? pauseWindow().last_result.verdict : ''), pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"
+                                    @blur="hideHint($el)"
+                                    @click.stop="toggleHint($el, verdictHint(pauseWindow().last_result ? pauseWindow().last_result.verdict : ''), pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"
+                                    x-text="verdictLabel(pauseWindow().last_result ? pauseWindow().last_result.verdict : '')"></button>
+                            <span x-show="pauseWindow().last_result && pauseWindow().last_result.ts"
+                                  x-text="pauseWindow().last_result && pauseWindow().last_result.ts ? ago(ageFromIso(pauseWindow().last_result.ts)) : ''"></span>
+                        </div>
                         <p x-show="!pauseWindow().active && !pauseWindow().last_result"
                            class="text-xs text-neutral-400 mt-1">{{ t('training.inactive') }}</p>
                     </div>
@@ -191,7 +384,9 @@
                 <!-- Queues -->
                 <div class="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.queues') }}</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                            {{ static_hint(t('training.queues'), t('training.queues_hint')) }}
+                        </span>
                         <span class="badge"
                               :class="queuesSummaryTone()"
                               x-text="queuesSummaryLabel()"></span>
@@ -201,12 +396,23 @@
                         <template x-for="q in (data.queues || [])" :key="q.queue">
                             <div class="min-w-0">
                                 <div class="flex items-center justify-between gap-2 min-w-0">
-                                    <span class="text-xs font-medium text-neutral-800 truncate"
-                                          :title="q.queue"
-                                          x-text="q.queue"></span>
-                                    <span class="badge shrink-0"
-                                          :class="q.paused ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-green-50 text-green-700 border-green-200'"
-                                          x-text="q.paused ? window.t('training.paused') : window.t('training.running')"></span>
+                                    <div class="min-w-0">
+                                        {{ hint_term("queueLabel(q.queue)", "queueHint(q.queue)", "q.queue", "text-xs font-medium text-neutral-800 max-w-full") }}
+                                        <div class="font-mono text-caption text-neutral-400 truncate"
+                                             x-show="queueLabel(q.queue) !== q.queue"
+                                             x-text="q.queue"></div>
+                                    </div>
+                                    <button type="button"
+                                            class="badge hint-badge shrink-0"
+                                            :class="q.paused ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-green-50 text-green-700 border-green-200'"
+                                            :title="q.paused ? window.t('training.paused_hint') : window.t('training.queue_running_hint')"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, q.paused ? window.t('training.paused_hint') : window.t('training.queue_running_hint'))"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, q.paused ? window.t('training.paused_hint') : window.t('training.queue_running_hint'))"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, q.paused ? window.t('training.paused_hint') : window.t('training.queue_running_hint'))"
+                                            x-text="q.paused ? window.t('training.paused') : window.t('training.running')"></button>
                                 </div>
                                 <p x-show="q.note" class="text-caption text-neutral-400 mt-0.5 break-words" x-text="q.note"></p>
                             </div>
@@ -217,10 +423,20 @@
                 <!-- Served Model -->
                 <div class="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ t('training.served_model') }}</span>
-                        <span class="badge"
-                              :class="servedBadgeClass()"
-                              x-text="servedStateLabel()"></span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                            {{ static_hint(t('training.served_model'), t('training.served_model_hint')) }}
+                        </span>
+                        <button type="button"
+                                class="badge hint-badge"
+                                :class="servedBadgeClass()"
+                                :title="servedStateHint()"
+                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                @mouseenter="showHint($el, servedStateHint(), data.served && data.served.state ? data.served.state : '')"
+                                @mouseleave="hideHint($el)"
+                                @focus="showHint($el, servedStateHint(), data.served && data.served.state ? data.served.state : '')"
+                                @blur="hideHint($el)"
+                                @click.stop="toggleHint($el, servedStateHint(), data.served && data.served.state ? data.served.state : '')"
+                                x-text="servedStateLabel()"></button>
                     </div>
                     <div class="min-w-0">
                         <div class="text-lg font-semibold"
@@ -237,7 +453,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div class="flex items-center gap-2">
                         <i data-lucide="cpu" class="w-4 h-4 text-neutral-500"></i>
-                        <h2 id="tools-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.tools') }}</h2>
+                        <h2 id="tools-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                            {{ static_hint(t('training.tools'), t('training.tools_hint')) }}
+                        </h2>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500 tabular-nums">
                         <span x-show="toolCountSummary().running > 0"
@@ -262,29 +480,72 @@
                                  x-data="{ get m() { return toolMeta(tool); } }">
                             <!-- Card Header -->
                             <div class="flex items-start justify-between gap-3 min-w-0">
-                                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                                    <span class="w-2 h-2 rounded-full shrink-0" :class="m.dotClass"></span>
-                                    <h3 class="font-mono text-sm font-semibold text-neutral-900 truncate"
-                                        :title="tool.tool"
-                                        x-text="tool.tool"></h3>
-                                    <span x-show="m.phase"
-                                          class="badge bg-neutral-100 text-neutral-600 border-neutral-200"
-                                          x-text="m.phase"></span>
-                                    <span x-show="m.sham"
-                                          class="badge bg-violet-50 text-violet-700 border-violet-200">{{ t('training.sham') }}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                                        <span class="w-2 h-2 rounded-full shrink-0" :class="m.dotClass"></span>
+                                        <h3 class="text-sm font-semibold text-neutral-900 min-w-0">
+                                            {{ hint_term("toolLabel(tool.tool)", "toolHint(tool.tool)", "toolRaw(tool.tool)", "text-left") }}
+                                        </h3>
+                                        <button type="button"
+                                                x-show="m.phase"
+                                                class="badge hint-badge bg-neutral-100 text-neutral-600 border-neutral-200"
+                                                :title="phaseHint(m.phase)"
+                                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                @mouseenter="showHint($el, phaseHint(m.phase), m.phase)"
+                                                @mouseleave="hideHint($el)"
+                                                @focus="showHint($el, phaseHint(m.phase), m.phase)"
+                                                @blur="hideHint($el)"
+                                                @click.stop="toggleHint($el, phaseHint(m.phase), m.phase)"
+                                                x-text="phaseLabel(m.phase)"></button>
+                                        <button type="button"
+                                                x-show="m.sham"
+                                                class="badge hint-badge bg-violet-50 text-violet-700 border-violet-200"
+                                                title="{{ t('training.sham_hint') }}"
+                                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                @mouseenter="showHint($el, window.t('training.sham_hint'), 'sham')"
+                                                @mouseleave="hideHint($el)"
+                                                @focus="showHint($el, window.t('training.sham_hint'), 'sham')"
+                                                @blur="hideHint($el)"
+                                                @click.stop="toggleHint($el, window.t('training.sham_hint'), 'sham')">{{ t('training.sham') }}</button>
+                                    </div>
+                                    <div class="font-mono text-caption text-neutral-400 truncate mt-0.5 pl-4"
+                                         x-text="tool.tool"></div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
-                                    <span x-show="m.stale"
-                                          class="badge bg-amber-50 text-amber-800 border-amber-300"
-                                          :title="window.t('training.stale_after') + ' ' + duration(m.staleAfter)"
-                                          x-text="window.t('training.stale_badge')"></span>
-                                    <span x-show="!m.stale && m.activeRunning"
-                                          class="badge bg-blue-50 text-blue-700 border-blue-200"
-                                          x-text="window.t('training.running')"></span>
-                                    <span x-show="!m.stale && !m.activeRunning && m.verdict"
-                                          class="badge"
-                                          :class="verdictBadgeClass(m.verdict)"
-                                          x-text="m.verdict"></span>
+                                    <button type="button"
+                                            x-show="m.stale"
+                                            class="badge hint-badge bg-amber-50 text-amber-800 border-amber-300"
+                                            :title="staleHint(m.staleAfter)"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, staleHint(m.staleAfter), window.t('training.stale_after') + ' ' + duration(m.staleAfter))"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, staleHint(m.staleAfter), window.t('training.stale_after') + ' ' + duration(m.staleAfter))"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, staleHint(m.staleAfter), window.t('training.stale_after') + ' ' + duration(m.staleAfter))"
+                                            x-text="window.t('training.stale_badge')"></button>
+                                    <button type="button"
+                                            x-show="!m.stale && m.activeRunning"
+                                            class="badge hint-badge bg-blue-50 text-blue-700 border-blue-200"
+                                            title="{{ t('training.running_hint') }}"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, window.t('training.running_hint'))"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, window.t('training.running_hint'))"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, window.t('training.running_hint'))"
+                                            x-text="window.t('training.running')"></button>
+                                    <button type="button"
+                                            x-show="!m.stale && !m.activeRunning && m.verdict"
+                                            class="badge hint-badge"
+                                            :class="verdictBadgeClass(m.verdict)"
+                                            :title="verdictHint(m.verdict)"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, verdictHint(m.verdict), m.verdict)"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, verdictHint(m.verdict), m.verdict)"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, verdictHint(m.verdict), m.verdict)"
+                                            x-text="verdictLabel(m.verdict)"></button>
                                     <span class="text-xs text-neutral-500 tabular-nums whitespace-nowrap"
                                           :title="tool.last_ts || ''"
                                           x-text="ago(m.displayAge)"></span>
@@ -298,16 +559,18 @@
                                         <span class="font-medium text-neutral-700"
                                               x-text="formatRatio(m.ratio) + ' (' + m.pct + '%)'"></span>
                                         <div class="flex items-center gap-2 text-neutral-500">
-                                            <span x-show="m.eta"
-                                                  x-text="window.t('training.eta') + ' ' + (m.eta && m.eta.est ? '~' : '') + (m.eta ? duration(m.eta.s) : '')"></span>
-                                            <span x-show="m.elapsedS != null"
-                                                  x-text="duration(m.elapsedS) + ' ' + window.t('training.elapsed')"></span>
+                                            <template x-if="m.eta">
+                                                {{ hint_term("window.t('training.eta') + ' ' + (m.eta.est ? '~' : '') + duration(m.eta.s)", "window.t('training.eta_hint')") }}
+                                            </template>
+                                            <template x-if="m.elapsedS != null">
+                                                {{ hint_term("duration(m.elapsedS) + ' ' + window.t('training.elapsed')", "window.t('training.elapsed_hint')") }}
+                                            </template>
                                         </div>
                                     </div>
                                     <progress class="w-full h-2 training-progress"
                                               :class="m.stale ? 'training-progress--stale' : (m.activeRunning ? 'training-progress--running' : 'training-progress--done')"
                                               :value="m.pct" max="100"
-                                              :aria-label="tool.tool"></progress>
+                                              :aria-label="toolLabel(tool.tool)"></progress>
                                 </div>
                             </template>
 
@@ -327,21 +590,39 @@
                             <!-- Key Metrics -->
                             <div x-show="m.metrics.length > 0" class="flex flex-wrap gap-1.5">
                                 <template x-for="kv in m.metrics" :key="kv.k">
-                                    <div class="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-100 text-xs max-w-full"
-                                         :title="kv.k + '=' + kv.full">
-                                        <span class="text-neutral-400 shrink-0" x-text="kv.k"></span>
+                                    <button type="button"
+                                            class="hint-chip inline-flex items-baseline gap-1.5 px-2 py-0.5 rounded-md bg-neutral-50 border border-neutral-100 text-xs max-w-full"
+                                            :title="metricHint(kv.k) + ' (' + kv.k + '=' + kv.full + ')'"
+                                            :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                            @mouseenter="showHint($el, metricHint(kv.k), kv.k + ' = ' + kv.full)"
+                                            @mouseleave="hideHint($el)"
+                                            @focus="showHint($el, metricHint(kv.k), kv.k + ' = ' + kv.full)"
+                                            @blur="hideHint($el)"
+                                            @click.stop="toggleHint($el, metricHint(kv.k), kv.k + ' = ' + kv.full)"
+                                            @keydown.escape.stop="closeHint()">
+                                        <span class="hint-term__label text-neutral-500 shrink-0" x-text="metricLabel(kv.k)"></span>
                                         <span class="font-mono font-medium text-neutral-800 tabular-nums truncate" x-text="kv.v"></span>
-                                    </div>
+                                    </button>
                                 </template>
                             </div>
 
                             <!-- Secondary Last Result line when running/progress is newer -->
                             <div x-show="m.secondaryResult"
                                  class="text-xs text-neutral-500 flex flex-wrap items-center gap-1.5 pt-1 border-t border-neutral-100 tabular-nums">
-                                <span class="text-neutral-400">{{ t('training.last_result') }}:</span>
-                                <span class="font-semibold"
-                                      :class="verdictTextClass(m.secondaryResult ? m.secondaryResult.verdict : '')"
-                                      x-text="m.secondaryResult ? (m.secondaryResult.verdict || '-') : ''"></span>
+                                <span class="text-neutral-400">
+                                    {{ static_hint(t('training.last_result') + ':', t('training.last_result_hint')) }}
+                                </span>
+                                <button type="button"
+                                        class="badge hint-badge"
+                                        :class="verdictBadgeClass(m.secondaryResult ? m.secondaryResult.verdict : '')"
+                                        :title="verdictHint(m.secondaryResult ? m.secondaryResult.verdict : '')"
+                                        :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                        @mouseenter="showHint($el, verdictHint(m.secondaryResult ? m.secondaryResult.verdict : ''), m.secondaryResult ? (m.secondaryResult.verdict || '') : '')"
+                                        @mouseleave="hideHint($el)"
+                                        @focus="showHint($el, verdictHint(m.secondaryResult ? m.secondaryResult.verdict : ''), m.secondaryResult ? (m.secondaryResult.verdict || '') : '')"
+                                        @blur="hideHint($el)"
+                                        @click.stop="toggleHint($el, verdictHint(m.secondaryResult ? m.secondaryResult.verdict : ''), m.secondaryResult ? (m.secondaryResult.verdict || '') : '')"
+                                        x-text="m.secondaryResult ? verdictLabel(m.secondaryResult.verdict) : '-'"></button>
                                 <span x-show="m.secondaryResult && m.secondaryResult.age != null"
                                       x-text="m.secondaryResult ? ago(m.secondaryResult.age) : ''"></span>
                             </div>
@@ -350,7 +631,7 @@
                             <template x-if="tool.details && tool.details.length > 0">
                                 <details class="training-details pt-2 border-t border-neutral-100">
                                     <summary class="flex items-center justify-between gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer select-none">
-                                        <span class="inline-flex items-center gap-1">
+                                        <span class="inline-flex items-center gap-1" title="{{ t('training.details_hint') }}">
                                             <i data-lucide="chevron-right" class="w-3.5 h-3.5 transition-transform training-details__chevron"></i>
                                             <span x-text="window.t('training.details') + ' (' + tool.details.length + ')'"></span>
                                         </span>
@@ -360,7 +641,9 @@
                                             <thead class="bg-neutral-50 text-neutral-500">
                                                 <tr>
                                                     <template x-for="col in detailColumns(tool.details)" :key="col">
-                                                        <th class="px-2.5 py-1.5 text-left font-semibold whitespace-nowrap" x-text="col"></th>
+                                                        <th class="px-2.5 py-1.5 text-left font-semibold whitespace-nowrap">
+                                                            {{ hint_term("metricLabel(col)", "metricHint(col)", "col") }}
+                                                        </th>
                                                     </template>
                                                 </tr>
                                             </thead>
@@ -384,9 +667,16 @@
 
                 <!-- Collapsed No-Data Tools Line -->
                 <div x-show="noDataTools().length > 0"
-                     class="mt-3 px-4 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-400 break-words">
-                    <span class="font-medium text-neutral-500">{{ t('training.no_data_tools') }}:</span>
-                    <span class="font-mono ml-1" x-text="noDataTools().map(t => t.tool).join(', ')"></span>
+                     class="mt-3 px-4 py-2.5 rounded-xl bg-neutral-50 border border-neutral-100 text-xs text-neutral-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="font-medium text-neutral-600">
+                        {{ static_hint(t('training.no_data_tools') + ':', t('training.no_data_tools_hint')) }}
+                    </span>
+                    <template x-for="(nt, nidx) in noDataTools()" :key="nt.tool">
+                        <span class="inline-flex items-baseline gap-1">
+                            {{ hint_term("toolLabel(nt.tool)", "toolHint(nt.tool)", "toolRaw(nt.tool)") }}
+                            <span x-show="nidx < noDataTools().length - 1" class="text-neutral-300">·</span>
+                        </span>
+                    </template>
                 </div>
             </section>
 
@@ -395,7 +685,9 @@
                 <div class="px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <i data-lucide="layers" class="w-4 h-4 text-neutral-500 shrink-0"></i>
-                        <h2 id="organs-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('training.organs') }}</h2>
+                        <h2 id="organs-section-heading" class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                            {{ static_hint(t('training.organs'), t('training.organs_hint')) }}
+                        </h2>
                     </div>
                     <span x-show="sortedOrgans().length > 0"
                           class="text-xs text-neutral-500 tabular-nums"
@@ -414,15 +706,33 @@
                     <table class="min-w-full text-xs organ-table">
                         <thead class="bg-neutral-50 text-neutral-500 uppercase tracking-wider border-b border-neutral-200">
                             <tr>
-                                <th class="px-4 py-2.5 text-left font-semibold whitespace-nowrap">{{ t('training.organ_run') }}</th>
-                                <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">{{ t('training.organ_verdict') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_train') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_held') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_heldtool') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.split_mcp') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap" title="{{ t('training.organ_change') }}">{{ t('training.organ_change_col') }}</th>
-                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.organ_fire') }}</th>
-                                <th class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{{ t('training.organ_saved') }}</th>
+                                <th class="px-4 py-2.5 text-left font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.organ_run'), t('training.organ_run_hint')) }}
+                                </th>
+                                <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.organ_verdict'), t('training.organ_verdict_hint')) }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.split_train'), t('training.split_train_hint'), 'train') }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.split_held'), t('training.split_held_hint'), 'held') }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.split_heldtool'), t('training.split_heldtool_hint'), 'heldtool') }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.split_mcp'), t('training.split_mcp_hint'), 'mcp') }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.organ_change_col'), t('training.organ_change_hint')) }}
+                                </th>
+                                <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.organ_fire'), t('training.organ_fire_hint')) }}
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">
+                                    {{ static_hint(t('training.organ_saved'), t('training.organ_saved_hint')) }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-neutral-100 text-neutral-700">
@@ -431,22 +741,52 @@
                                     <td class="px-4 py-3">
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="font-mono text-sm font-semibold text-neutral-900 whitespace-nowrap" x-text="o.run"></span>
-                                            <span x-show="o.sham"
-                                                  class="badge bg-violet-50 text-violet-700 border-violet-200">{{ t('training.sham') }}</span>
+                                            <button type="button"
+                                                    x-show="o.sham"
+                                                    class="badge hint-badge bg-violet-50 text-violet-700 border-violet-200"
+                                                    title="{{ t('training.sham_hint') }}"
+                                                    :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                    @mouseenter="showHint($el, window.t('training.sham_hint'), 'sham')"
+                                                    @mouseleave="hideHint($el)"
+                                                    @focus="showHint($el, window.t('training.sham_hint'), 'sham')"
+                                                    @blur="hideHint($el)"
+                                                    @click.stop="toggleHint($el, window.t('training.sham_hint'), 'sham')">{{ t('training.sham') }}</button>
                                         </div>
-                                        <div class="text-caption text-neutral-400 mt-0.5 whitespace-nowrap tabular-nums"
-                                             x-text="organMetaLine(o)"></div>
+                                        <div class="text-caption text-neutral-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                                            <template x-for="(item, midx) in organMetaItems(o)" :key="item.k">
+                                                <span class="inline-flex items-center gap-1">
+                                                    {{ hint_term("item.label", "item.hint", "item.raw") }}
+                                                    <span x-show="midx < organMetaItems(o).length - 1" class="text-neutral-300">·</span>
+                                                </span>
+                                            </template>
+                                        </div>
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap">
-                                        <span class="badge"
-                                              :class="verdictBadgeClass(o.verdict)"
-                                              x-text="o.verdict || '-'"></span>
+                                        <button type="button"
+                                                class="badge hint-badge"
+                                                :class="verdictBadgeClass(o.verdict)"
+                                                :title="verdictHint(o.verdict)"
+                                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                @mouseenter="showHint($el, verdictHint(o.verdict), o.verdict || '')"
+                                                @mouseleave="hideHint($el)"
+                                                @focus="showHint($el, verdictHint(o.verdict), o.verdict || '')"
+                                                @blur="hideHint($el)"
+                                                @click.stop="toggleHint($el, verdictHint(o.verdict), o.verdict || '')"
+                                                x-text="verdictLabel(o.verdict)"></button>
                                     </td>
                                     <template x-for="s in ['train', 'held', 'heldtool', 'mcp']" :key="s">
-                                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
-                                            :title="splitTooltip(o, s)">
+                                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
                                             <template x-if="o.splits && o.splits[s]">
-                                                <div>
+                                                <button type="button"
+                                                        class="hint-term inline-flex flex-col items-end text-right ml-auto"
+                                                        :title="splitTooltip(o, s)"
+                                                        :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                        @mouseenter="showHint($el, splitHint(s), splitTooltip(o, s))"
+                                                        @mouseleave="hideHint($el)"
+                                                        @focus="showHint($el, splitHint(s), splitTooltip(o, s))"
+                                                        @blur="hideHint($el)"
+                                                        @click.stop="toggleHint($el, splitHint(s), splitTooltip(o, s))"
+                                                        @keydown.escape.stop="closeHint()">
                                                     <div class="inline-flex items-center justify-end gap-1">
                                                         <span class="text-neutral-400" x-text="fmtTop1(o.splits[s].top1_base)"></span>
                                                         <span class="text-neutral-400">→</span>
@@ -454,8 +794,8 @@
                                                               x-text="fmtTop1(o.splits[s].top1_organ)"></span>
                                                     </div>
                                                     <div class="text-caption text-neutral-400"
-                                                         x-text="'(' + (o.splits[s].forks != null ? o.splits[s].forks : '-') + ')'"></div>
-                                                </div>
+                                                         x-text="o.splits[s].forks != null ? '(' + o.splits[s].forks + ' ' + window.t('training.forks_label') + ')' : '(-)'"></div>
+                                                </button>
                                             </template>
                                             <template x-if="!o.splits || !o.splits[s]">
                                                 <span class="text-neutral-400">—</span>
@@ -463,19 +803,44 @@
                                         </td>
                                     </template>
                                     <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-                                        <span :class="gateClass(o.change_heldout, o.max_change)"
-                                              x-text="fmtRate(o.change_heldout)"></span>
-                                        <span x-show="o.max_change != null"
-                                              class="text-neutral-400"
-                                              x-text="' / ' + fmtRate(o.max_change)"></span>
+                                        <button type="button"
+                                                class="hint-term ml-auto"
+                                                :title="changeTooltip(o) || window.t('training.organ_change_hint')"
+                                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                @mouseenter="showHint($el, window.t('training.organ_change_hint'), changeTooltip(o))"
+                                                @mouseleave="hideHint($el)"
+                                                @focus="showHint($el, window.t('training.organ_change_hint'), changeTooltip(o))"
+                                                @blur="hideHint($el)"
+                                                @click.stop="toggleHint($el, window.t('training.organ_change_hint'), changeTooltip(o))"
+                                                @keydown.escape.stop="closeHint()">
+                                            <span>
+                                                <span :class="gateClass(o.change_heldout, o.max_change)"
+                                                      x-text="fmtRate(o.change_heldout)"></span>
+                                                <span x-show="o.max_change != null"
+                                                      class="text-neutral-400"
+                                                      x-text="' / ' + fmtRate(o.max_change)"></span>
+                                            </span>
+                                        </button>
                                     </td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
-                                        :title="fireTooltip(o)">
-                                        <span :class="gateClass(organFireRate(o), o.max_fire)"
-                                              x-text="fmtRate(organFireRate(o))"></span>
-                                        <span x-show="o.max_fire != null"
-                                              class="text-neutral-400"
-                                              x-text="' / ' + fmtRate(o.max_fire)"></span>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                                        <button type="button"
+                                                class="hint-term ml-auto"
+                                                :title="fireTooltip(o) || window.t('training.organ_fire_hint')"
+                                                :aria-describedby="hint.el === $el && hint.open ? 'training-hint-popover' : null"
+                                                @mouseenter="showHint($el, window.t('training.organ_fire_hint'), fireTooltip(o))"
+                                                @mouseleave="hideHint($el)"
+                                                @focus="showHint($el, window.t('training.organ_fire_hint'), fireTooltip(o))"
+                                                @blur="hideHint($el)"
+                                                @click.stop="toggleHint($el, window.t('training.organ_fire_hint'), fireTooltip(o))"
+                                                @keydown.escape.stop="closeHint()">
+                                            <span>
+                                                <span :class="gateClass(organFireRate(o), organMaxFire(o))"
+                                                      x-text="fmtRate(organFireRate(o))"></span>
+                                                <span x-show="organFireRate(o) != null"
+                                                      class="text-neutral-400"
+                                                      x-text="' / ' + fmtRate(organMaxFire(o))"></span>
+                                            </span>
+                                        </button>
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums text-neutral-500"
                                         :title="o.saved || ''"
@@ -503,12 +868,14 @@ function ecTraining() {
         'armed', 'cmd', 'label', 'check', 'head', 'form', 'shards', 'arm', 'lr', 'run_id'
     ];
     const SPLITS = ['train', 'held', 'heldtool', 'mcp'];
+    const DEFAULT_MAX_FIRE = 0.02;
 
     return {
         data: null,
         error: '',
         lastFetchedAt: null,
         nowMs: Date.now(),
+        hint: { open: false, el: null, text: '', raw: '', style: '' },
 
         start() {
             this.load();
@@ -530,6 +897,151 @@ function ecTraining() {
             }
         },
 
+        tr(key, vars) {
+            let s = window.t(key);
+            if (vars) {
+                for (const [k, v] of Object.entries(vars)) {
+                    s = s.replaceAll('{' + k + '}', v);
+                }
+            }
+            return s;
+        },
+
+        lookup(prefix, key, fallback) {
+            if (!key) return fallback != null ? fallback : '';
+            const full = prefix + '.' + key;
+            const val = window.t(full);
+            if (val !== full) return val;
+            return fallback != null ? fallback : '';
+        },
+
+        showHint(el, text, raw) {
+            if (!el || !text) return;
+            this.hint = {
+                open: true,
+                el,
+                text: String(text),
+                raw: raw ? String(raw) : '',
+                style: 'visibility:hidden;left:0;top:0;'
+            };
+            this.$nextTick(() => this.positionHint());
+        },
+
+        positionHint() {
+            const pop = this.$refs && this.$refs.hintPopover;
+            const el = this.hint.el;
+            if (!pop || !el || !this.hint.open) return;
+            const rect = el.getBoundingClientRect();
+            const pw = pop.offsetWidth || 280;
+            const ph = pop.offsetHeight || 80;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            let left = rect.left;
+            if (left + pw > vw - 12) left = vw - pw - 12;
+            if (left < 12) left = 12;
+            let top = rect.bottom + 8;
+            if (top + ph > vh - 12) {
+                top = Math.max(12, rect.top - ph - 8);
+            }
+            this.hint.style = 'left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
+        },
+
+        hideHint(el) {
+            if (this.hint.el === el) this.closeHint();
+        },
+
+        toggleHint(el, text, raw) {
+            if (this.hint.open && this.hint.el === el) {
+                this.closeHint();
+            } else {
+                this.showHint(el, text, raw);
+            }
+        },
+
+        closeHint() {
+            if (this.hint.open) {
+                this.hint = { open: false, el: null, text: '', raw: '', style: '' };
+            }
+        },
+
+        toolLabel(name) {
+            return this.lookup('training.tool', name, name);
+        },
+
+        toolHint(name) {
+            return this.lookup('training.tool_hint', name, name);
+        },
+
+        toolRaw(name) {
+            return name ? window.t('training.raw_identifier') + ': ' + name : '';
+        },
+
+        queueLabel(name) {
+            return this.lookup('training.queue', name, name);
+        },
+
+        queueHint(name) {
+            return this.lookup('training.queue_hint', name, name);
+        },
+
+        phaseLabel(phase) {
+            if (!phase) return '';
+            const p = String(phase);
+            const exact = this.lookup('training.phase', p, '');
+            if (exact) return exact;
+            const norm = this.lookup('training.phase', p.replace(/-/g, '_'), '');
+            if (norm) return norm;
+            if (p.startsWith('eval_tune_')) {
+                return this.lookup('training.phase', 'eval_tune', 'eval_tune') + ' (' + p.slice('eval_tune_'.length) + ')';
+            }
+            return p;
+        },
+
+        phaseHint(phase) {
+            if (!phase) return '';
+            const p = String(phase);
+            const exact = this.lookup('training.phase_hint', p, '');
+            if (exact) return exact;
+            const norm = this.lookup('training.phase_hint', p.replace(/-/g, '_'), '');
+            if (norm) return norm;
+            if (p.startsWith('eval_tune_')) {
+                return this.lookup('training.phase_hint', 'eval_tune', p);
+            }
+            return p;
+        },
+
+        verdictLabel(v) {
+            if (!v) return '-';
+            const norm = String(v).toLowerCase();
+            return this.lookup('training.verdict', norm, v);
+        },
+
+        verdictHint(v) {
+            if (!v) return '';
+            const norm = String(v).toLowerCase();
+            return this.lookup('training.verdict_hint', norm, String(v));
+        },
+
+        metricLabel(k) {
+            return this.lookup('training.metric', k, k);
+        },
+
+        metricHint(k) {
+            return this.lookup('training.metric_hint', k, k);
+        },
+
+        staleHint(staleAfter) {
+            return this.tr('training.stale_hint', { threshold: this.duration(staleAfter) });
+        },
+
+        splitLabel(s) {
+            return this.lookup('training', 'split_' + s, s);
+        },
+
+        splitHint(s) {
+            return this.lookup('training', 'split_' + s + '_hint', s);
+        },
+
         statusSummaryText() {
             if (this.error) return this.error;
             if (!this.data) return window.t('training.loading');
@@ -544,13 +1056,6 @@ function ecTraining() {
             return (this.data && this.data.pause_window) || {
                 active: false, phase: null, reason: null, started: null, last_result: null
             };
-        },
-
-        pauseLastSummary() {
-            const lr = this.pauseWindow().last_result;
-            if (!lr) return '';
-            const age = lr.ts ? this.ago(this.ageFromIso(lr.ts)) : '';
-            return window.t('training.last_window') + ': ' + (lr.verdict || '-') + (age ? ' · ' + age : '');
         },
 
         queuesSummaryLabel() {
@@ -575,6 +1080,13 @@ function ecTraining() {
             if (state === 'loaded') return window.t('training.model_loaded');
             if (state === 'training') return window.t('training.model_training');
             return window.t('training.model_unloaded');
+        },
+
+        servedStateHint() {
+            const state = this.data && this.data.served ? this.data.served.state : '';
+            if (state === 'loaded') return window.t('training.model_loaded_hint');
+            if (state === 'training') return window.t('training.model_training_hint');
+            return window.t('training.model_unloaded_hint');
         },
 
         servedBadgeClass() {
@@ -704,7 +1216,7 @@ function ecTraining() {
             if (stale) dotClass = 'bg-amber-400';
             else if (activeRunning) dotClass = 'bg-blue-500 animate-pulse';
             else if (this.isFailureVerdict(verdict)) dotClass = 'bg-red-500';
-            else if (verdict === 'ok' || verdict === 'pass' || verdict === 'on') dotClass = 'bg-green-500';
+            else if (verdict && ['ok', 'pass', 'on'].includes(String(verdict).toLowerCase())) dotClass = 'bg-green-500';
 
             return {
                 ratio, pct, running, stale, staleAfter, activeRunning, eta, elapsedS,
@@ -732,9 +1244,9 @@ function ecTraining() {
 
         staleDetailText(m) {
             if (m.progressAge != null) {
-                return window.t('training.stale') + ' (' + this.duration(m.progressAge) + ' / ' + window.t('training.stale_after') + ' ' + this.duration(m.staleAfter) + ')';
+                return this.staleHint(m.staleAfter) + ' (' + this.duration(m.progressAge) + ' / ' + window.t('training.stale_after') + ' ' + this.duration(m.staleAfter) + ')';
             }
-            return window.t('training.stale');
+            return this.staleHint(m.staleAfter);
         },
 
         visibleTools() {
@@ -795,17 +1307,9 @@ function ecTraining() {
         verdictBadgeClass(v) {
             const s = String(v || '').toLowerCase();
             if (s === 'ok' || s === 'pass' || s === 'on') return 'bg-green-50 text-green-700 border-green-200';
-            if (s === 'gate_failed' || s === 'dry-run') return 'bg-amber-50 text-amber-700 border-amber-200';
+            if (s === 'gate_failed' || s === 'dry-run' || s === 'off' || s === 'switched_off') return 'bg-amber-50 text-amber-700 border-amber-200';
             if (this.isFailureVerdict(s)) return 'bg-red-50 text-red-700 border-red-200';
             return 'bg-neutral-100 text-neutral-600 border-neutral-200';
-        },
-
-        verdictTextClass(v) {
-            const s = String(v || '').toLowerCase();
-            if (s === 'ok' || s === 'pass' || s === 'on') return 'text-green-700';
-            if (s === 'gate_failed' || s === 'dry-run') return 'text-amber-700';
-            if (this.isFailureVerdict(s)) return 'text-red-600';
-            return 'text-neutral-900';
         },
 
         sortedOrgans() {
@@ -816,7 +1320,7 @@ function ecTraining() {
         organCountSummary() {
             const list = this.sortedOrgans();
             const ok = list.filter(o => String(o.verdict || '').toLowerCase() === 'ok').length;
-            return list.length + ' ' + window.t('training.organ_runs') + ' · ' + ok + ' ok';
+            return list.length + ' ' + window.t('training.organ_runs') + ' · ' + ok + ' ' + window.t('training.passed_count');
         },
 
         fmtCompactInt(n) {
@@ -826,16 +1330,54 @@ function ecTraining() {
             return String(v);
         },
 
-        organMetaLine(o) {
-            const parts = [
-                (o.gate || 'relu') + (o.standardize ? '+std' : ''),
-                o.rank != null ? 'r' + o.rank : '',
-                o.seed != null ? window.t('training.seed') + ' ' + o.seed : '',
-                o.params != null ? this.fmtCompactInt(o.params) + ' ' + window.t('training.params') : '',
-                o.tools && o.tools !== 'all' ? o.tools : '',
-                o.mix ? o.mix : '',
-            ];
-            return parts.filter(Boolean).join(' · ');
+        organMetaItems(o) {
+            const items = [];
+            const gateRaw = (o.gate || 'relu') + (o.standardize ? '+std' : '');
+            const gateLabel = (o.gate || 'relu') === 'relu'
+                ? (o.standardize ? window.t('training.gate_relu_std') : window.t('training.gate_relu'))
+                : gateRaw;
+            items.push({ k: 'gate', label: gateLabel, hint: window.t('training.gate_hint'), raw: gateRaw });
+            if (o.rank != null) {
+                items.push({
+                    k: 'rank',
+                    label: window.t('training.rank_label') + ' ' + o.rank,
+                    hint: window.t('training.rank_hint'),
+                    raw: 'r' + o.rank
+                });
+            }
+            if (o.seed != null) {
+                items.push({
+                    k: 'seed',
+                    label: window.t('training.seed') + ' ' + o.seed,
+                    hint: window.t('training.seed_hint'),
+                    raw: 'seed=' + o.seed
+                });
+            }
+            if (o.params != null) {
+                items.push({
+                    k: 'params',
+                    label: this.fmtCompactInt(o.params) + ' ' + window.t('training.params_label'),
+                    hint: window.t('training.params_hint'),
+                    raw: Number(o.params).toLocaleString() + ' ' + window.t('training.params')
+                });
+            }
+            if (o.tools && o.tools !== 'all') {
+                items.push({
+                    k: 'tools',
+                    label: o.tools,
+                    hint: window.t('training.tools_filter_hint'),
+                    raw: 'tools=' + o.tools
+                });
+            }
+            if (o.mix) {
+                items.push({
+                    k: 'mix',
+                    label: o.mix,
+                    hint: window.t('training.mix_hint'),
+                    raw: 'mix=' + o.mix
+                });
+            }
+            return items;
         },
 
         fmtTop1(v) {
@@ -854,15 +1396,25 @@ function ecTraining() {
 
         organFireRate(o) {
             if (!o) return null;
-            if (o.fire_heldout != null) return o.fire_heldout;
-            if (o.fire_rate != null) return o.fire_rate;
+            if (o.fire_heldout != null) return Number(o.fire_heldout);
             if (!o.splits) return null;
-            let best = null;
+            let num = 0, den = 0;
+            let sum = 0, cnt = 0;
             for (const [name, sp] of Object.entries(o.splits)) {
                 if (name === 'train' || !sp || sp.fire_rate == null) continue;
-                if (best == null || sp.fire_rate > best) best = sp.fire_rate;
+                if (sp.nonfork) {
+                    num += Number(sp.fire_rate) * Number(sp.nonfork);
+                    den += Number(sp.nonfork);
+                }
+                sum += Number(sp.fire_rate);
+                cnt += 1;
             }
-            return best;
+            if (den > 0) return num / den;
+            return cnt > 0 ? sum / cnt : null;
+        },
+
+        organMaxFire(o) {
+            return o && o.max_fire != null ? Number(o.max_fire) : DEFAULT_MAX_FIRE;
         },
 
         gateClass(val, maxVal) {
@@ -876,22 +1428,42 @@ function ecTraining() {
             const sp = o && o.splits ? o.splits[s] : null;
             if (!sp) return '';
             const parts = [
-                s + ' (' + (sp.forks != null ? sp.forks : '-') + ' forks)',
-                'top1 ' + this.fmtTop1(sp.top1_base) + '→' + this.fmtTop1(sp.top1_organ),
+                this.splitLabel(s) + ' (' + s + ', ' + (sp.forks != null ? sp.forks : '-') + ' ' + window.t('training.forks_label') + ')',
+                window.t('training.metric.top1') + ': ' + this.fmtTop1(sp.top1_base) + ' → ' + this.fmtTop1(sp.top1_organ),
             ];
             if (sp.pair_base != null || sp.pair_organ != null) {
-                parts.push('pair ' + this.fmtTop1(sp.pair_base) + '→' + this.fmtTop1(sp.pair_organ));
+                parts.push(window.t('training.pairwise_label') + ': ' + this.fmtTop1(sp.pair_base) + ' → ' + this.fmtTop1(sp.pair_organ));
             }
-            if (sp.change_rate != null) parts.push('change ' + this.fmtRate(sp.change_rate));
-            if (sp.fire_rate != null) parts.push('fire ' + this.fmtRate(sp.fire_rate));
+            if (sp.change_rate != null) parts.push(window.t('training.metric.change_rate') + ': ' + this.fmtRate(sp.change_rate));
+            if (sp.fire_rate != null) parts.push(window.t('training.metric.fire_rate') + ': ' + this.fmtRate(sp.fire_rate));
             return parts.join(' · ');
+        },
+
+        changeTooltip(o) {
+            if (!o || !o.splits) return '';
+            const held = SPLITS.filter(s => s !== 'train' && o.splits[s] && o.splits[s].change_rate != null)
+                .map(s => this.splitLabel(s) + ' ' + this.fmtRate(o.splits[s].change_rate));
+            const parts = [];
+            if (held.length) parts.push(window.t('training.heldout_splits_label') + ': ' + held.join(' · '));
+            if (o.splits.train && o.splits.train.change_rate != null) {
+                parts.push(window.t('training.train_split_note') + ': ' + this.fmtRate(o.splits.train.change_rate));
+            }
+            return parts.join(' | ');
         },
 
         fireTooltip(o) {
             if (!o || !o.splits) return '';
-            return SPLITS.filter(s => o.splits[s] && o.splits[s].fire_rate != null)
-                .map(s => s + ' ' + this.fmtRate(o.splits[s].fire_rate))
-                .join(' · ');
+            const held = SPLITS.filter(s => s !== 'train' && o.splits[s] && o.splits[s].fire_rate != null)
+                .map(s => this.splitLabel(s) + ' ' + this.fmtRate(o.splits[s].fire_rate));
+            const parts = [];
+            if (held.length) parts.push(window.t('training.heldout_splits_label') + ': ' + held.join(' · '));
+            if (o.splits.train && o.splits.train.fire_rate != null) {
+                parts.push(window.t('training.train_split_note') + ': ' + this.fmtRate(o.splits.train.fire_rate));
+            }
+            if (o.max_fire == null && this.organFireRate(o) != null) {
+                parts.push(window.t('training.default_gate_note') + ': ' + this.fmtRate(DEFAULT_MAX_FIRE));
+            }
+            return parts.join(' | ');
         },
     };
 }
