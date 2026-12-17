@@ -283,12 +283,36 @@ def _loaded_model_ids() -> list[str]:
     return _server_state.engine_pool.get_loaded_model_ids()
 
 
-def live_organs() -> dict:
-    """Organs the serving engine applies now and how often they fired.
+def live_organs(statuses: list[dict] | None = None) -> dict:
+    """Organs the serving engine runs now and how often they fired.
 
-    Splash reports nothing about organs until its organ hook (branch
-    ec/gemma4-organ, P74) is live; until then this says so.
+    Splash with the organ hook (branch ec/gemma4-organ, P74) adds an "organs"
+    key to its /status, which the Splash engine here polls into ``_status``.
+    Shares count ended real requests only (warmup excluded).
     """
+    if statuses is None:
+        statuses = []
+        from ..server import _server_state
+
+        pool = _server_state.engine_pool
+        for mid in pool.get_loaded_model_ids() if pool is not None else []:
+            entry = pool.get_entry(mid)
+            status = getattr(getattr(entry, "engine", None), "_status", None)
+            if isinstance(status, dict):
+                statuses.append(status)
+    for status in statuses:
+        o = status.get("organs")
+        if isinstance(o, dict) and o.get("loaded"):
+            return {
+                "organs": [{"run": x.get("run"), "mode": x.get("mode"), "input": x.get("input"),
+                            "positions_seen": x.get("positions_seen", 0),
+                            "positions_fired": x.get("positions_fired", 0)} for x in o["loaded"]],
+                "positions_seen": o.get("request_positions", 0),
+                "positions_fired": o.get("request_positions_fired", 0),
+                "requests": o.get("requests", 0),
+                "requests_with_fire": o.get("requests_with_fire", 0),
+                "recent": (o.get("recent") or [])[-8:],
+            }
     return {"organs": [], "positions_seen": 0, "positions_fired": 0,
             "note": "engine reports no organs"}
 
