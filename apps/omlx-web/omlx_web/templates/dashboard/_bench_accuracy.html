@@ -14,10 +14,12 @@
 
                     <!-- Configuration Card -->
                     <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="settings-2" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('acc_bench.config.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('acc_bench.config.section_label'), t('acc_bench.config.section_hint')) }}
+                                </span>
                             </div>
                         </div>
 
@@ -338,7 +340,9 @@
 
                     <!-- Results Header with Clear Button -->
                     <div x-show="accAllResults.length > 0" x-cloak class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">{{ t('acc_bench.results.section_label') }}</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">
+                            {{ ui.static_hint(t('acc_bench.results.section_label'), t('acc_bench.results.section_hint')) }}
+                        </span>
                         <div class="flex items-center gap-2">
                             <a x-show="benchDeviceInfo?.owner_hash"
                                x-cloak
@@ -371,20 +375,22 @@
                                                 <h4 class="text-sm font-semibold text-neutral-900" x-text="r.benchmark.toUpperCase()"></h4>
                                                 <span class="badge text-neutral-400 bg-neutral-100" x-text="r.model_id"></span>
                                                 <template x-if="r.thinking_used">
-                                                    <span class="badge text-purple-600 bg-purple-50">{{ t('acc_bench.results.thinking_badge') }}</span>
+                                                    {{ ui.hint_badge("window.t('acc_bench.results.thinking_badge')", "window.t('acc_bench.results.thinking_badge_hint')", "'text-purple-600 bg-purple-50'") }}
                                                 </template>
                                                 <template x-if="r.external">
-                                                    <span class="badge text-sky-600 bg-sky-50">{{ t('acc_bench.results.external_badge') }}</span>
+                                                    {{ ui.hint_badge("window.t('acc_bench.results.external_badge')", "window.t('acc_bench.results.external_badge_hint')", "'text-sky-600 bg-sky-50'") }}
                                                 </template>
                                                 <template x-if="!r.external && r.max_tokens">
-                                                    <span class="badge text-neutral-500 bg-neutral-100 tabular-nums" x-text="window.t('acc_bench.results.token_limit') + ' ' + r.max_tokens.toLocaleString()"></span>
+                                                    {{ ui.hint_badge("window.t('acc_bench.results.token_limit') + ' ' + r.max_tokens.toLocaleString()", "window.t('acc_bench.config.max_tokens_hint')", "'text-neutral-500 bg-neutral-100 tabular-nums'") }}
                                                 </template>
                                             </div>
                                             <span class="text-xs text-neutral-400" x-text="window.t('acc_bench.results.correct_line').replace('{correct}', r.correct).replace('{total}', r.total).replace('{time}', r.time_s)"></span>
                                         </div>
                                     </div>
                                     <div class="text-right">
-                                        <div x-show="r.external" class="text-caption uppercase tracking-wide text-neutral-400 mb-0.5">{{ t('acc_bench.results.total_accuracy') }}</div>
+                                        <div x-show="r.external" class="text-caption uppercase tracking-wide text-neutral-400 mb-0.5">
+                                            {{ ui.static_hint(t('acc_bench.results.total_accuracy'), t('acc_bench.results.total_accuracy_hint')) }}
+                                        </div>
                                         <span class="text-2xl font-bold tabular-nums"
                                               :class="r.accuracy >= 0.7 ? 'text-green-700' : r.accuracy >= 0.4 ? 'text-amber-700' : 'text-red-600'"
                                               x-text="(r.accuracy * 100).toFixed(1) + '%'"></span>
@@ -424,15 +430,15 @@
                                 </div>
                                 <div x-show="r.external" x-cloak class="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.valid_responses') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.valid_responses'), t('acc_bench.results.valid_responses_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="r.valid_response_count + ' / ' + r.total"></div>
                                     </div>
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.valid_response_rate') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.valid_response_rate'), t('acc_bench.results.valid_response_rate_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="(r.valid_response_rate * 100).toFixed(1) + '%'"></div>
                                     </div>
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.valid_answer_accuracy') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.valid_answer_accuracy'), t('acc_bench.results.valid_answer_accuracy_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="(r.valid_answer_accuracy * 100).toFixed(1) + '%'"></div>
                                     </div>
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
@@ -472,15 +478,15 @@
                                 </div>
                                 <div x-show="!r.external && r.truncated_count > 0" x-cloak class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.hit_token_limit') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.hit_token_limit'), t('acc_bench.results.hit_token_limit_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="r.truncated_count + ' / ' + r.total"></div>
                                     </div>
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.finished_within_limit') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.finished_within_limit'), t('acc_bench.results.finished_within_limit_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="r.finished_count + ' / ' + r.total"></div>
                                     </div>
                                     <div class="rounded-lg bg-neutral-50 px-3 py-2">
-                                        <div class="text-caption text-neutral-400">{{ t('acc_bench.results.finished_accuracy') }}</div>
+                                        <div class="text-caption text-neutral-400">{{ ui.static_hint(t('acc_bench.results.finished_accuracy'), t('acc_bench.results.finished_accuracy_hint')) }}</div>
                                         <div class="text-sm font-semibold tabular-nums" x-text="r.finished_accuracy == null ? '—' : (r.finished_accuracy * 100).toFixed(1) + '%'"></div>
                                     </div>
                                 </div>
@@ -519,8 +525,8 @@
                                         <table class="w-full text-xs">
                                             <thead>
                                                 <tr class="border-b border-neutral-100">
-                                                    <th class="text-left py-1.5 px-2 font-medium text-neutral-500">{{ t('acc_bench.results.category') }}</th>
-                                                    <th class="text-right py-1.5 px-2 font-medium text-neutral-500">{{ t('acc_bench.results.score') }}</th>
+                                                    <th class="text-left py-1.5 px-2 font-medium text-neutral-500">{{ ui.static_hint(t('acc_bench.results.category'), t('acc_bench.results.category_hint')) }}</th>
+                                                    <th class="text-right py-1.5 px-2 font-medium text-neutral-500">{{ ui.static_hint(t('acc_bench.results.score'), t('acc_bench.results.score_hint'), '', 'ml-auto') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>

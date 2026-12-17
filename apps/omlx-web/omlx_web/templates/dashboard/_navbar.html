@@ -1,4 +1,4 @@
-    <nav class="w-full py-5 px-6 md:px-12 border-b border-neutral-100 bg-white sticky top-0 z-50">
+    <nav class="w-full py-4 sm:py-5 px-4 sm:px-6 md:px-12 border-b border-neutral-100 bg-white sticky top-0 z-50">
         <div class="max-w-7xl mx-auto flex items-center relative">
             <!-- Logo -->
             <div class="flex items-center gap-2">
@@ -25,6 +25,8 @@
 
             <!-- Mobile hamburger button -->
             <button @click="mobileMenuOpen = !mobileMenuOpen"
+                    aria-label="{{ t('navbar.mobile_menu') }}"
+                    :aria-expanded="mobileMenuOpen ? 'true' : 'false'"
                     class="lg:hidden ml-auto p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 transition-all">
                 <i x-show="!mobileMenuOpen" data-lucide="menu" class="w-5 h-5"></i>
                 <i x-show="mobileMenuOpen" data-lucide="x" class="w-5 h-5" x-cloak></i>
@@ -41,6 +43,7 @@
                     :tabindex="mainTab === 'status' ? 0 : -1"
                     role="tab"
                     aria-controls="panel-status"
+                    title="{{ t('navbar.tab.status_hint') }}"
                     :class="mainTab === 'status'
                         ? 'bg-white text-neutral-900 shadow-sm'
                         : 'text-neutral-600 hover:text-neutral-900'"
@@ -56,6 +59,7 @@
                     role="tab"
                     id="tab-cluster"
                     aria-controls="panel-cluster"
+                    title="{{ t('navbar.hint.cluster') }}"
                     :aria-selected="mainTab === 'cluster'"
                     :tabindex="mainTab === 'cluster' ? 0 : -1"
                     :class="mainTab === 'cluster'
@@ -75,6 +79,7 @@
                         role="tab"
                         id="tab-models"
                         aria-controls="panel-models"
+                        title="{{ t('navbar.tab.models_hint') }}"
                         aria-haspopup="true"
                         :aria-expanded="modelsDropdown ? 'true' : 'false'"
                         :aria-selected="mainTab === 'models'"
@@ -155,6 +160,7 @@
                         role="tab"
                         id="tab-settings"
                         aria-controls="panel-settings"
+                        title="{{ t('navbar.tab.settings_hint') }}"
                         aria-haspopup="true"
                         :aria-expanded="settingsDropdown ? 'true' : 'false'"
                         :aria-selected="mainTab === 'settings'"
@@ -226,6 +232,7 @@
                     role="tab"
                     id="tab-logs"
                     aria-controls="panel-logs"
+                    title="{{ t('navbar.tab.logs_hint') }}"
                     :aria-selected="mainTab === 'logs'"
                     :tabindex="mainTab === 'logs' ? 0 : -1"
                     :class="mainTab === 'logs'
@@ -245,6 +252,7 @@
                         role="tab"
                         id="tab-bench"
                         aria-controls="panel-bench"
+                        title="{{ t('navbar.tab.bench_hint') }}"
                         aria-haspopup="true"
                         :aria-expanded="benchDropdown ? 'true' : 'false'"
                         :aria-selected="mainTab === 'bench'"
@@ -302,6 +310,7 @@
                 </div>
                 <a
                     href="/admin/chat"
+                    title="{{ t('navbar.tab.chat_hint') }}"
                     class="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900"
                 >
                     <i data-lucide="message-circle" class="w-4 h-4"></i>
@@ -309,6 +318,7 @@
                 </a>
                 <a
                     href="/admin/training"
+                    title="{{ t('navbar.tab.training_hint') }}"
                     class="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900"
                 >
                     <i data-lucide="graduation-cap" class="w-4 h-4"></i>

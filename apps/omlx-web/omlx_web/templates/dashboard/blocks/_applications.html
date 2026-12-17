@@ -1,3 +1,4 @@
+{% import "components/ui.html" as ui %}
 {% macro copy_button(command) %}
 <button type="button" x-data="{ copied: false }"
         @click="copyToClipboard({{ command }}); copied = true; setTimeout(() => copied = false, 2000)"
@@ -71,10 +72,12 @@
 <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden"
      x-data="{ tool: null }"
      @keydown.escape="tool = null">
-    <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+    <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
         <div class="flex items-center gap-3">
             <i data-lucide="layout-grid" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.integrations.section_label') }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                {{ ui.static_hint(t('status.integrations.section_label'), t('status.integrations.section_hint')) }}
+            </span>
         </div>
     </div>
     <div class="px-4 py-4 sm:px-6 sm:py-5">
@@ -103,7 +106,9 @@
 
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
                     <div class="sm:w-44 sm:shrink-0">
-                        <div class="mb-1.5 text-caption font-bold uppercase tracking-wider text-neutral-400">{{ t('status.claude_code.mode') }}</div>
+                        <div class="mb-1.5 text-caption font-bold uppercase tracking-wider text-neutral-400">
+                            {{ ui.static_hint(t('status.claude_code.mode'), t('status.claude_code.mode_hint')) }}
+                        </div>
                         <div class="flex items-center gap-2.5">
                             <button type="button" role="switch"
                                     aria-label="{{ t('status.claude_code.mode') }}"
@@ -149,10 +154,10 @@
                             <span :class="globalSettings.claude_code.desktop_enabled ? 'translate-x-5' : 'translate-x-0'"
                                   class="ml-0.5 mt-0.5 inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200"></span>
                         </button>
-                        <span class="text-sm font-medium text-neutral-700">{{ t('status.claude_code.desktop') }}</span>
-                        <span class="rounded-full px-2 py-0.5 text-xs"
-                              :class="claudeDesktop.configured ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-500'"
-                              x-text="claudeDesktop.configured ? window.t('status.claude_code.desktop_configured') : window.t('status.claude_code.desktop_not_configured')"></span>
+                        <span class="text-sm font-medium text-neutral-700">
+                            {{ ui.static_hint(t('status.claude_code.desktop'), t('status.claude_code.desktop_hint')) }}
+                        </span>
+                        {{ ui.hint_badge("claudeDesktop.configured ? window.t('status.claude_code.desktop_configured') : window.t('status.claude_code.desktop_not_configured')", "claudeDesktop.configured ? window.t('status.claude_code.desktop_configured_hint') : window.t('status.claude_code.desktop_not_configured_hint')", "claudeDesktop.configured ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-500'") }}
                     </div>
                     <p class="mt-1.5 text-xs text-neutral-400">{{ t('status.claude_code.desktop_hint') }}</p>
                     <p class="mt-1 text-xs text-neutral-400">{{ t('status.claude_code.desktop_side_effect') }}</p>
@@ -190,7 +195,10 @@
                 {{ panel_head('openclaw.png', t('status.integrations.openclaw')) }}
                 <div class="mt-2">{{ command_bar('openclawCommand') }}</div>
                 <div class="mt-2.5 flex items-center justify-between gap-3">
-                    <label for="openclaw-tools-profile" class="text-xs text-neutral-500">{{ t('status.integrations.tools_profile') }}</label>
+                    <label for="openclaw-tools-profile" class="text-xs text-neutral-500 inline-flex items-center gap-1">
+                        <span>{{ t('status.integrations.tools_profile') }}</span>
+                        {{ ui.hint_icon(t('status.integrations.tools_profile_hint'), t('status.integrations.tools_profile')) }}
+                    </label>
                     <select id="openclaw-tools-profile"
                             x-model="globalSettings.integrations.openclaw_tools_profile"
                             @change="saveIntegrationSettings()"

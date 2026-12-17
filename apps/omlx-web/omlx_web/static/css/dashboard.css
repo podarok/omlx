@@ -813,3 +813,132 @@
 
     /* A canvas drawn by theme_preview.js; the shadow follows its rounded corners. */
     .theme-preview { display: block; width: 100%; filter: drop-shadow(0 12px 14px rgb(var(--palette-black) / 0.1)); }
+
+    /* === Contextual hint triggers & popovers (shared by dashboard and training) === */
+    .hint-term {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        max-width: 100%;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+        text-align: left;
+        cursor: help;
+        border-radius: 0.25rem;
+    }
+    .hint-term__label {
+        text-decoration-line: underline;
+        text-decoration-style: dotted;
+        text-decoration-color: var(--border-normal);
+        text-underline-offset: 3px;
+    }
+    .hint-term:hover .hint-term__label,
+    .hint-term:focus-visible .hint-term__label {
+        text-decoration-color: var(--text-primary);
+    }
+    .hint-term__icon {
+        width: 0.85em;
+        height: 0.85em;
+        flex-shrink: 0;
+        opacity: 0.55;
+        transition: opacity 0.15s ease;
+    }
+    .hint-term:hover .hint-term__icon,
+    .hint-term:focus-visible .hint-term__icon {
+        opacity: 1;
+    }
+    .hint-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.125rem;
+        margin: 0;
+        border: 0;
+        background: transparent;
+        color: var(--text-tertiary);
+        cursor: help;
+        border-radius: 0.25rem;
+        flex-shrink: 0;
+        transition: color 0.15s ease;
+    }
+    .hint-icon-btn:hover,
+    .hint-icon-btn:focus-visible {
+        color: var(--text-primary);
+    }
+    .hint-icon-btn__svg {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+    .hint-badge {
+        cursor: help;
+        font-family: inherit;
+    }
+    .hint-badge--wrap {
+        white-space: normal;
+        text-align: left;
+        border-radius: 0.5rem;
+        padding-block: 0.2rem;
+    }
+    .hint-chip {
+        cursor: help;
+        text-align: left;
+    }
+    .hint-term:focus-visible,
+    .hint-icon-btn:focus-visible,
+    .hint-badge:focus-visible,
+    .hint-chip:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 2px;
+    }
+
+    .hint-popover {
+        position: fixed;
+        z-index: 70;
+        max-width: min(22rem, calc(100vw - 1.5rem));
+        padding: 0.625rem 0.75rem;
+        border-radius: 0.625rem;
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-normal);
+        box-shadow: 0 10px 25px -5px rgb(var(--palette-black) / 0.16);
+        font-size: 0.75rem;
+        line-height: 1.45;
+        pointer-events: none;
+    }
+    [data-theme="dark"] .hint-popover {
+        background-color: var(--bg-secondary);
+        box-shadow: 0 12px 28px -4px rgb(var(--palette-black) / 0.55);
+    }
+    .hint-popover__raw {
+        margin-top: 0.375rem;
+        padding-top: 0.375rem;
+        border-top: 1px solid var(--border-faint);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.6875rem;
+        color: var(--text-tertiary);
+        word-break: break-word;
+    }
+
+    /* === Average Speed / CORTEX 3-column grid (1 col mobile, 3 col desktop) === */
+    .speed-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .speed-grid > * + * {
+        border-top: 1px solid rgb(var(--border-scale-100));
+    }
+    @media (min-width: 768px) {
+        .speed-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .speed-grid > * + * {
+            border-top: 0;
+            border-left: 1px solid rgb(var(--border-scale-100));
+        }
+    }

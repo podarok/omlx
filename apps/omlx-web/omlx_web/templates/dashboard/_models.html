@@ -30,7 +30,9 @@
                             <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="hard-drive" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.manager.local_models') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('models.manager.local_models'), t('models.manager.local_models_hint')) }}
+                                    </span>
                                     <span class="text-xs text-neutral-400" x-text="window.t('models.manager.models_count').replace('{count}', sortedManagerModels.length)"></span>
                                 </div>
                                 <div class="flex items-center gap-1">
@@ -83,17 +85,26 @@
                             <div x-show="hfModels.length > 0" class="overflow-x-auto">
                                 <!-- Table Header -->
                                 <div class="flex items-center gap-4 px-4 sm:px-6 py-3 bg-neutral-50 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-500">
-                                    <div class="flex-1 min-w-0 flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('name')">
-                                        {{ t('models.manager.table.model') }}
-                                        <span x-show="managerSortBy === 'name'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                    <div class="flex-1 min-w-0 flex items-center gap-1">
+                                        <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('name')">
+                                            {{ t('models.manager.table.model') }}
+                                            <span x-show="managerSortBy === 'name'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                        </span>
+                                        {{ ui.hint_icon(t('models.manager.table.model_hint'), t('models.manager.table.model')) }}
                                     </div>
-                                    <div class="hidden sm:flex w-24 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('type')">
-                                        {{ t('models.manager.table.type') }}
-                                        <span x-show="managerSortBy === 'type'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                    <div class="hidden sm:flex w-24 text-center items-center justify-center gap-1">
+                                        <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('type')">
+                                            {{ t('models.manager.table.type') }}
+                                            <span x-show="managerSortBy === 'type'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                        </span>
+                                        {{ ui.hint_icon(t('models.manager.table.type_hint'), t('models.manager.table.type')) }}
                                     </div>
-                                    <div class="hidden sm:flex w-24 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('size')">
-                                        {{ t('models.manager.table.size') }}
-                                        <span x-show="managerSortBy === 'size'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                    <div class="hidden sm:flex w-24 text-center items-center justify-center gap-1">
+                                        <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleManagerSort('size')">
+                                            {{ t('models.manager.table.size') }}
+                                            <span x-show="managerSortBy === 'size'" x-text="managerSortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                        </span>
+                                        {{ ui.hint_icon(t('models.manager.table.size_hint'), t('models.manager.table.size')) }}
                                     </div>
                                     <div class="w-20 text-center"></div>
                                 </div>
@@ -126,17 +137,13 @@
                                                           x-text="managerModelInfo(model.name)?.settings?.model_alias"></span>
                                                 </template>
                                                 <template x-if="model.source_type === 'hf_cache'">
-                                                    <span class="badge bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap"
-                                                          :title="window.t('models.manager.hf_cache_tooltip')"
-                                                          x-text="window.t('models.manager.hf_cache_badge')"></span>
+                                                    {{ ui.hint_badge("window.t('models.manager.hf_cache_badge')", "window.t('models.manager.hf_cache_tooltip')", "'bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap'", "'hf_cache'") }}
                                                 </template>
                                                 <template x-if="model.model_format === 'gguf'">
-                                                    <span class="badge bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap"
-                                                          :title="window.t('settings.models.table.gguf_tooltip')">GGUF</span>
+                                                    {{ ui.hint_badge("'GGUF'", "window.t('settings.models.table.gguf_tooltip')", "'bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap'", "'gguf'") }}
                                                 </template>
                                                 <template x-if="managerModelInfo(model.name)?.settings?.lora_adapter">
-                                                    <span class="badge bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap"
-                                                          :title="managerModelInfo(model.name)?.settings?.lora_adapter">LoRA</span>
+                                                    {{ ui.hint_badge("'LoRA'", "window.t('models.manager.lora_tooltip')", "'bg-neutral-100 text-neutral-500 border-neutral-200 flex-shrink-0 whitespace-nowrap'", "managerModelInfo(model.name)?.settings?.lora_adapter || ''") }}
                                                 </template>
                                                 <button x-data="{ copied: false }" x-show="model.model_format !== 'lora'"
                                                         @click.stop="copyToClipboard(apiModelName(model.name)); copied = true; setTimeout(() => copied = false, 2000)"
@@ -146,10 +153,19 @@
                                                     <svg x-show="!copied" class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                                                     <svg x-show="copied" x-cloak class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                                                 </button>
-                                                <span x-show="managerModelStatus(model.name)" x-cloak
-                                                      class="badge flex-shrink-0 whitespace-nowrap"
-                                                      :class="{loading: 'bg-amber-50 text-amber-700 border-amber-200', loaded: 'bg-green-50 text-green-700 border-green-200', unloaded: 'bg-neutral-100 text-neutral-500 border-neutral-200'}[managerModelStatus(model.name)]"
-                                                      x-text="window.t('models.status.' + managerModelStatus(model.name))"></span>
+                                                <button type="button"
+                                                        x-show="managerModelStatus(model.name)" x-cloak
+                                                        class="badge hint-badge flex-shrink-0 whitespace-nowrap"
+                                                        :class="{loading: 'bg-amber-50 text-amber-700 border-amber-200', loaded: 'bg-green-50 text-green-700 border-green-200', unloaded: 'bg-neutral-100 text-neutral-500 border-neutral-200'}[managerModelStatus(model.name)]"
+                                                        :title="window.t('models.status_hint.' + managerModelStatus(model.name))"
+                                                        :aria-describedby="hint.el === $el && hint.open ? 'ui-hint-popover' : null"
+                                                        @mouseenter="showHint($el, window.t('models.status_hint.' + managerModelStatus(model.name)), managerModelStatus(model.name))"
+                                                        @mouseleave="hideHint($el)"
+                                                        @focus="showHint($el, window.t('models.status_hint.' + managerModelStatus(model.name)), managerModelStatus(model.name))"
+                                                        @blur="hideHint($el)"
+                                                        @click.stop="toggleHint($el, window.t('models.status_hint.' + managerModelStatus(model.name)), managerModelStatus(model.name))"
+                                                        @keydown.escape.stop="closeHint()"
+                                                        x-text="window.t('models.status.' + managerModelStatus(model.name))"></button>
                                                 <button x-show="hfUpdateFor(model)" x-cloak
                                                         @click.stop="openModelDetail(model.repo_id, 'files')"
                                                         class="flex-shrink-0"
@@ -160,9 +176,7 @@
                                             </div>
                                             <!-- Type -->
                                             <div class="hidden sm:flex w-24 justify-center">
-                                                <span class="badge bg-neutral-100 text-neutral-500 border-neutral-200 uppercase tracking-wide"
-                                                      :title="model.model_format === 'lora' ? window.t('models.manager.lora_tooltip') : ''"
-                                                      x-text="model.model_format === 'lora' ? 'lora' : (managerModelInfo(model.name)?.model_type || 'llm')"></span>
+                                                {{ ui.hint_badge("model.model_format === 'lora' ? 'lora' : (managerModelInfo(model.name)?.model_type || 'llm')", "model.model_format === 'lora' ? window.t('models.manager.lora_tooltip') : modelTypeHint(managerModelInfo(model.name)?.model_type || 'llm')", "'bg-neutral-100 text-neutral-500 border-neutral-200 uppercase tracking-wide'", "model.model_format === 'lora' ? 'lora' : (managerModelInfo(model.name)?.model_type || 'llm')") }}
                                             </div>
                                             <!-- Size -->
                                             <div class="hidden sm:block w-24 text-center text-xs text-neutral-500 tabular-nums" x-text="model.size_formatted"></div>
@@ -305,7 +319,9 @@
                             <!-- No overflow-hidden on this card (the suggestion dropdown must escape it), so the header rounds its own top corners -->
                             <div class="flex items-center gap-3 px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200 rounded-t-2xl">
                                 <i data-lucide="search" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.search.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('models.search.section_label'), t('models.search.section_hint')) }}
+                                </span>
                             </div>
                             <div class="px-6 py-5">
                                 <!-- Mobile: input on its own row, then sort+button row. Desktop: all inline -->
@@ -443,7 +459,9 @@
                             <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="star" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.browse.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('models.browse.section_label'), t('models.browse.section_hint')) }}
+                                    </span>
                                     <span x-show="globalSettings.system.total_memory" x-cloak
                                           class="text-xs text-neutral-400" x-text="window.t('models.browse.system_suffix').replace('{memory}', globalSettings.system.total_memory)"></span>
                                     <select x-model="hfModelFormat" aria-label="{{ t('models.browse.format') }}"
@@ -820,7 +838,9 @@
                                 <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                     <div class="flex items-center gap-3">
                                         <i data-lucide="list" class="w-4 h-4 text-neutral-500"></i>
-                                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.queue.section_label') }}</span>
+                                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                            {{ ui.static_hint(t('models.queue.section_label'), t('models.queue.section_hint')) }}
+                                        </span>
                                     </div>
                                 </div>
                                 <div class="divide-y divide-neutral-100">
@@ -970,7 +990,9 @@
                                         <!-- No overflow-hidden on this card (the suggestion dropdown must escape it), so the header rounds its own top corners -->
                                         <div class="flex items-center gap-3 px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200 rounded-t-2xl">
                                             <i data-lucide="search" class="w-4 h-4 text-neutral-500"></i>
-                                            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600" x-text="window.t('models.search.ms_section_label')"></span>
+                                            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                                {{ ui.hint_term("window.t('models.search.ms_section_label')", "window.t('models.search.section_hint')") }}
+                                            </span>
                                         </div>
                                         <div class="px-6 py-5">
                                             <div class="flex items-center gap-3">
@@ -1029,7 +1051,9 @@
                                         <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                             <div class="flex items-center gap-3">
                                                 <i data-lucide="star" class="w-4 h-4 text-neutral-500"></i>
-                                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.browse.section_label') }}</span>
+                                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('models.browse.section_label'), t('models.browse.section_hint')) }}
+                                    </span>
                                                 <span x-show="globalSettings.system.total_memory" x-cloak
                                                       class="text-xs text-neutral-400" x-text="window.t('models.browse.system_suffix').replace('{memory}', globalSettings.system.total_memory)"></span>
                                                 <label class="flex items-center gap-1.5 ml-2 cursor-pointer select-none">
@@ -1275,7 +1299,9 @@
                                             <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                                 <div class="flex items-center gap-3">
                                                     <i data-lucide="list" class="w-4 h-4 text-neutral-500"></i>
-                                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.queue.section_label') }}</span>
+                                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                            {{ ui.static_hint(t('models.queue.section_label'), t('models.queue.section_hint')) }}
+                                        </span>
                                                 </div>
                                             </div>
                                             <div class="divide-y divide-neutral-100">
@@ -1374,7 +1400,9 @@
                         <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
                             <div class="flex items-center gap-3 px-4 sm:px-6 py-4 bg-neutral-50 border-b border-neutral-200">
                                 <i data-lucide="sparkles" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('models.oq.form_section') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('models.oq.form_section'), t('models.oq.form_section_hint')) }}
+                                </span>
                             </div>
                             <div class="px-6 py-5">
                                 <div class="flex items-end gap-4 flex-wrap">
@@ -1731,10 +1759,10 @@
                                         <table class="w-full text-xs">
                                             <thead>
                                                 <tr class="border-b border-neutral-200">
-                                                    <th class="text-left py-2 pr-4 font-semibold text-neutral-600">{{ t('models.oq.about_table_grade') }}</th>
-                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ t('models.oq.about_table_format') }}</th>
-                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ t('models.oq.about_table_runs_in') }}</th>
-                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ t('models.oq.about_table_use') }}</th>
+                                                    <th class="text-left py-2 pr-4 font-semibold text-neutral-600">{{ ui.static_hint(t('models.oq.about_table_grade'), t('models.oq.about_table_grade_hint')) }}</th>
+                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ ui.static_hint(t('models.oq.about_table_format'), t('models.oq.about_table_format_hint')) }}</th>
+                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ ui.static_hint(t('models.oq.about_table_runs_in'), t('models.oq.about_table_runs_in_hint')) }}</th>
+                                                    <th class="text-left py-2 px-3 font-semibold text-neutral-600">{{ ui.static_hint(t('models.oq.about_table_use'), t('models.oq.about_table_use_hint')) }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="text-neutral-500">
@@ -1816,7 +1844,7 @@
                         <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6 p-6">
                             <h4 class="text-sm font-semibold text-neutral-900 mb-4 flex items-center gap-2">
                                 <i data-lucide="key" class="w-4 h-4 text-neutral-400"></i>
-                                <span x-text="window.t('models.uploader.hf_token_label')"></span>
+                                {{ ui.hint_term("window.t('models.uploader.hf_token_label')", "window.t('models.uploader.hf_token_hint')") }}
                             </h4>
                             <p x-show="uploadTokenValidated" x-cloak class="flex items-center gap-2 text-sm text-green-700">
                                 <i data-lucide="check" class="w-4 h-4"></i>

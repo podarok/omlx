@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "components/ui.html" as ui %}
 
 {% block title %}{{ t('dashboard.title') }}{% endblock %}
 
@@ -8,7 +9,12 @@
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-white flex flex-col" x-data="dashboard()">
+<div class="min-h-screen bg-white flex flex-col" x-data="dashboard()"
+     @keydown.escape.window="closeHint()"
+     @scroll.window.passive="closeHint()"
+     @click.window="closeHint()">
+    <!-- Accessible contextual hint popover -->
+    {{ ui.hint_popover() }}
     <!-- Navigation Bar -->
     {% include "dashboard/_navbar.html" %}
 

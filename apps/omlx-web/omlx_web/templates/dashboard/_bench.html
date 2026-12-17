@@ -1,13 +1,7 @@
 {% import "components/ui.html" as ui %}
             {% macro bench_th(label_key, tooltip_key, align='right') %}
             <th class="text-{{ align }} px-4 py-3 font-semibold text-neutral-600">
-                <div class="inline-flex items-center gap-1 {% if align == 'right' %}justify-end{% endif %}">
-                    <span>{{ t(label_key) }}</span>
-                    <i data-lucide="info"
-                       class="w-3 h-3 text-neutral-400 flex-shrink-0 cursor-help"
-                       @mouseenter="benchTip = { text: window.t('{{ tooltip_key }}'), el: $event.target }; $nextTick(() => { const r = $event.target.getBoundingClientRect(); const tip = $refs.benchTipEl; const tw = tip.offsetWidth; let x = r.left + r.width / 2 - tw / 2; if (x + tw > window.innerWidth - 8) x = window.innerWidth - 8 - tw; if (x < 8) x = 8; tip.style.left = x + 'px'; tip.style.top = (r.top - tip.offsetHeight - 8) + 'px'; })"
-                       @mouseleave="benchTip = null"></i>
-                </div>
+                {{ ui.static_hint(t(label_key), t(tooltip_key), '', 'justify-end ml-auto' if align == 'right' else '') }}
             </th>
             {% endmacro %}
             <div x-show="mainTab === 'bench'" x-cloak role="tabpanel" id="panel-bench" aria-labelledby="tab-bench">
@@ -67,10 +61,12 @@
 
                     <!-- Configuration Card -->
                     <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="settings-2" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('bench.config.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('bench.config.section_label'), t('bench.config.section_hint')) }}
+                                </span>
                             </div>
                         </div>
 
@@ -92,7 +88,9 @@
 
                             <!-- Context Profile -->
                             <div>
-                                <label class="block text-sm font-medium text-neutral-700 mb-2">{{ t('bench.config.context_profile') }}</label>
+                                <label class="block text-sm font-medium text-neutral-700 mb-2">
+                                    {{ ui.static_hint(t('bench.config.context_profile'), t('bench.config.context_hint')) }}
+                                </label>
                                 <select x-model="benchContextProfile"
                                         class="w-full max-w-md px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:ring-2 focus:ring-neutral-900 focus:border-transparent bg-white disabled:opacity-50">
                                     <option value="code_python">{{ t('bench.config.context.code_python') }}</option>
@@ -106,7 +104,9 @@
 
                             <!-- Single Request Config -->
                             <div>
-                                <label class="block text-sm font-medium text-neutral-700 mb-2">{{ t('bench.config.single_request') }}</label>
+                                <label class="block text-sm font-medium text-neutral-700 mb-2">
+                                    {{ ui.static_hint(t('bench.config.single_request'), t('bench.config.generation_hint')) }}
+                                </label>
                                 <div class="flex flex-wrap items-center gap-4">
                                     <template x-for="pp in [1024, 4096, 8192, 16384, 32768, 65536, 131072, 200000]" :key="pp">
                                         <label class="flex items-center gap-2 cursor-pointer">
@@ -131,7 +131,9 @@
 
                             <!-- Batch Config -->
                             <div>
-                                <label class="block text-sm font-medium text-neutral-700 mb-2">{{ t('bench.config.batch_tests') }}</label>
+                                <label class="block text-sm font-medium text-neutral-700 mb-2">
+                                    {{ ui.static_hint(t('bench.config.batch_tests'), t('bench.config.batch_hint')) }}
+                                </label>
                                 <div class="flex flex-wrap items-center gap-4">
                                     <template x-for="bs in [2, 4, 8]" :key="bs">
                                         <label class="flex items-center gap-2 cursor-pointer">
@@ -295,10 +297,12 @@
 
                     <!-- Single Request Results -->
                     <div x-show="benchSingleResults.length > 0" x-cloak class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="zap" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('bench.results.single.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('bench.results.single.section_label'), t('bench.results.single.section_hint')) }}
+                                </span>
                             </div>
                         </div>
                         <div class="overflow-x-auto">
@@ -335,10 +339,12 @@
 
                     <!-- Batch Results: Continuous Batching -->
                     <div x-show="benchBatchResults.length > 0" x-cloak class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="layers" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('bench.results.batch.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('bench.results.batch.section_label'), t('bench.results.batch.section_hint')) }}
+                                </span>
                             </div>
                             <span class="text-xs text-neutral-400" x-text="benchBatchPromptSummary()"></span>
                         </div>

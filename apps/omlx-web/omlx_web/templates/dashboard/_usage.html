@@ -1,6 +1,10 @@
+{% import "components/ui.html" as ui %}
 <section x-data="usageHistory()" aria-labelledby="usage-heading">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h3 id="usage-heading" class="text-xl font-bold">{{ t('usage.heading') }}</h3>
+        <div class="flex items-center gap-2 min-w-0">
+            <h3 id="usage-heading" class="text-xl font-bold">{{ t('usage.heading') }}</h3>
+            {{ ui.hint_icon(t('usage.heading_hint'), t('usage.heading')) }}
+        </div>
         <div class="flex flex-wrap gap-2 min-w-0 max-w-full">
             <select x-model="range" @change="model = ''; load()" aria-label="{{ t('usage.range') }}" class="border rounded-lg px-3 py-2 text-sm">
                 <option value="today">{{ t('usage.today') }}</option>
@@ -27,9 +31,11 @@
         <div :aria-busy="loading">
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
                 <template x-for="[key, label] in [['requests', 'requests'], ['total_tokens', 'total'], ['prompt_tokens', 'prompt'], ['completion_tokens', 'output'], ['cached_tokens', 'cached']]" :key="key">
-                    <div class="bg-neutral-50 rounded-xl border border-neutral-200 p-4">
-                        <div class="text-xs text-neutral-500" x-text="window.t('usage.' + label)"></div>
-                        <div class="text-2xl font-semibold mt-2" x-text="number(data.totals[key])" :title="data.totals[key].toLocaleString()"></div>
+                    <div class="bg-neutral-50 rounded-xl border border-neutral-200 p-4 min-w-0">
+                        <div class="text-xs text-neutral-500">
+                            {{ ui.hint_term("window.t('usage.' + label)", "window.t('usage.' + label + '_hint')", 'key', 'text-left') }}
+                        </div>
+                        <div class="text-2xl font-semibold mt-2 tabular-nums" x-text="number(data.totals[key])" :title="data.totals[key].toLocaleString()"></div>
                     </div>
                 </template>
             </div>
@@ -39,13 +45,13 @@
                     <table class="usage-model-table w-full text-sm text-right">
                         <thead class="bg-neutral-50 text-xs text-neutral-500">
                             <tr>
-                                <th class="p-3 text-left">{{ t('usage.model') }}</th>
-                                <th class="p-3">{{ t('usage.requests') }}</th>
-                                <th class="p-3">{{ t('usage.prompt') }}</th>
-                                <th class="p-3">{{ t('usage.output') }}</th>
-                                <th class="p-3">{{ t('usage.cached') }}</th>
-                                <th class="p-3">{{ t('usage.total') }}</th>
-                                <th class="p-3">{{ t('usage.speed') }}</th>
+                                <th class="p-3 text-left">{{ ui.static_hint(t('usage.model'), t('usage.model_hint')) }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.requests'), t('usage.requests_hint'), 'requests', 'ml-auto') }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.prompt'), t('usage.prompt_hint'), 'prompt_tokens', 'ml-auto') }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.output'), t('usage.output_hint'), 'completion_tokens', 'ml-auto') }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.cached'), t('usage.cached_hint'), 'cached_tokens', 'ml-auto') }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.total'), t('usage.total_hint'), 'total_tokens', 'ml-auto') }}</th>
+                                <th class="p-3">{{ ui.static_hint(t('usage.speed'), t('usage.speed_hint'), 'generation_tps', 'ml-auto') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -75,13 +81,16 @@
                 </div>
             </div>
             <div class="border border-neutral-200 rounded-xl p-4">
-                <h4 class="text-sm font-semibold mb-2">{{ t('usage.heatmap') }}</h4>
+                <div class="flex items-center gap-1.5 mb-2">
+                    <h4 class="text-sm font-semibold">{{ t('usage.heatmap') }}</h4>
+                    {{ ui.hint_icon(t('usage.heatmap_hint'), t('usage.heatmap')) }}
+                </div>
                 <p class="text-xs text-neutral-500 mb-3">{{ t('usage.heatmap_note') }}</p>
                 <div class="overflow-auto" style="max-height: 300px">
                     <div style="min-width: 600px">
                         <!-- Hourly totals over the selected range, on the same 24 columns -->
                         <div class="flex items-center justify-between mb-1 text-xs text-neutral-500">
-                            <span>{{ t('usage.trend') }}</span>
+                            <span>{{ ui.static_hint(t('usage.trend'), t('usage.trend_hint')) }}</span>
                             <span class="tabular-nums" x-show="hourlyPeak() > 0" x-text="hourlyPeak().toLocaleString()"></span>
                         </div>
                         <div class="heat-strip mb-2">
