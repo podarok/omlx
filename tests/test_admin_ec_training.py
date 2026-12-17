@@ -179,3 +179,45 @@ def test_endpoint(tmp_path, monkeypatch):
     assert body["current"] == "ec_mtp_data"
     assert body["served"]["state"] == "training"
     assert body["tools"][1]["details"][1]["s_step"] == "0.0136"
+
+
+ORGAN = {
+    "tool_rev": "3",
+    "args": {"run_id": "std-s0", "sham": False, "rank": 4, "gate": "relu", "standardize": True, "tools": "",
+             "seed": 0, "max_change": 0.002},
+    "train": {"n_params": 22532, "forks": 31},
+    "verdict": "gate_failed",
+    "summary": {"split": [
+        {"split": "train", "forks": 31, "nonfork": 4613, "top1_base": 0.065, "top1_organ": 1.0, "change_rate": 0.005},
+        {"split": "held", "forks": 11, "nonfork": 1000, "top1_base": 0.0, "top1_organ": 0.182, "change_rate": 0.004},
+        {"split": "mcp", "forks": 5, "nonfork": 3000, "top1_base": 0.0, "top1_organ": 0.0, "change_rate": 0.0},
+    ]},
+}
+
+
+def test_organs(tmp_path):
+    import json
+
+    heads = tmp_path / "heads"
+    (heads / "cortex-std-s0").mkdir(parents=True)
+    (heads / "cortex-std-s0" / "organ.json").write_text(json.dumps(ORGAN))
+    (heads / "cortex-broken").mkdir()
+    (heads / "cortex-broken" / "organ.json").write_text("{not json")
+    (heads / "other").mkdir()
+    rows = ec_training.organs(heads)
+    assert [r["run"] for r in rows] == ["std-s0"]
+    r = rows[0]
+    assert r["verdict"] == "gate_failed" and r["standardize"] and r["tools"] == "all"
+    assert r["splits"]["held"]["top1_organ"] == 0.182
+    # held-out change = non-train splits weighted by non-fork positions: 0.004*1000 / 4000
+    assert r["change_heldout"] == 0.001
+    assert ec_training.organs(tmp_path / "missing") == []
+    state = ec_training.collect(tmp_path / "logs", (), [], NOW, heads)
+    assert state["organs"][0]["run"] == "std-s0"
+
+
+def test_organs_live_endpoint():
+    app = FastAPI()
+    app.include_router(ec_training.router)
+    body = TestClient(app).get("/admin/api/ec-training/organs-live").json()
+    assert body["organs"] == [] and body["note"]

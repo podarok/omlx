@@ -73,7 +73,7 @@
             <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.speed.section_label') }}</span>
         </div>
     </div>
-    <div class="grid grid-cols-2 divide-x divide-neutral-100">
+    <div class="grid grid-cols-3 divide-x divide-neutral-100">
         <div class="p-4 sm:p-6 flex flex-col justify-between">
             <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.prompt_processing') }} <span class="text-neutral-400">{{ t('status.speed.prompt_processing_note') }}</span></p>
             <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums" x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_prefill_tps.toFixed(1) + ' tok/s'"></p>
@@ -81,6 +81,16 @@
         <div class="p-4 sm:p-6 flex flex-col justify-between">
             <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.token_generation') }}</p>
             <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums" x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_generation_tps.toFixed(1) + ' tok/s'"></p>
+        </div>
+        <!-- CORTEX organs in the engine (P74): fired share of the positions they saw; offline results on /admin/training -->
+        <div class="p-4 sm:p-6 flex flex-col justify-between"
+             x-data="{ live: null, async poll() { try { const r = await fetch('/admin/api/ec-training/organs-live', {credentials: 'same-origin'}); this.live = r.ok ? await r.json() : null; } catch (e) { this.live = null; } } }"
+             x-init="poll(); setInterval(() => poll(), 5000)">
+            <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.organs') }} <a href="/admin/training" class="text-neutral-400 hover:text-neutral-700">↗</a></p>
+            <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums"
+               x-text="live && live.organs && live.organs.length ? live.organs.length + ' · ' + (live.positions_seen ? (100 * live.positions_fired / live.positions_seen).toFixed(2) + '%' : '—') : '—'"></p>
+            <p class="text-xs text-neutral-400 mt-1"
+               x-text="live && live.organs && live.organs.length ? live.organs.map(o => o.run).join(', ') : (live && live.note ? live.note : '')"></p>
         </div>
     </div>
 </div>
