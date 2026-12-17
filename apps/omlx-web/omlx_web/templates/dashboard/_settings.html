@@ -58,7 +58,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="globe" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.language.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.language.section_label'), t('settings.language.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-language')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-language' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -97,7 +99,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="sun-moon" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.sections.appearance') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.sections.appearance'), t('settings.sections.appearance_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-appearance')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-appearance' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -142,7 +146,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="shield" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.auth.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.auth.section_label'), t('settings.auth.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-auth')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-auth' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -299,7 +305,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="server" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.server.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.server.section_label'), t('settings.server.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-server')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-server' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -394,7 +402,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="lock" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.tls.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.tls.section_label'), t('settings.tls.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-tls')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-tls' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -462,7 +472,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="box" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.model.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.model.section_label'), t('settings.model.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-model')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-model' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -575,7 +587,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="gauge" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.resource.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.resource.section_label'), t('settings.resource.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-resource')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-resource' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -847,7 +861,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="hard-drive" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.cache.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.cache.section_label'), t('settings.cache.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-cache')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-cache' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -906,7 +922,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="sliders" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.generation.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.generation.section_label'), t('settings.generation.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-generation')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-generation' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -992,7 +1010,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="plug" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.mcp.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.mcp.section_label'), t('settings.mcp.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-mcp')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-mcp' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -1034,7 +1054,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="history" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.usage.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.usage.section_label'), t('settings.usage.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-usage')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-usage' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -1071,7 +1093,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="network" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.network.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.network.section_label'), t('settings.network.section_hint')) }}
+                                    </span>
                                     <button type="button" @click="settingsCopyAnchor('settings-network')"
                                             class="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 transition-colors"
                                             :title="settingsCopiedAnchor === 'settings-network' ? window.t('cluster.common.copied') : window.t('settings.sections.copy_link')"
@@ -1124,20 +1148,28 @@
                         <div id="settings-advanced" class="settings-section bg-white rounded-2xl border border-neutral-200 overflow-hidden"
                              x-data="{ advancedOpen: false }"
                              @settings-open-section.window="if ($event.detail === 'settings-advanced') advancedOpen = true">
-                            <button @click="advancedOpen = !advancedOpen"
-                                    class="w-full flex items-center justify-between px-6 py-4 bg-neutral-50 hover:bg-neutral-100 transition-colors cursor-pointer">
-                                <div class="flex items-center gap-3">
-                                    <i data-lucide="settings-2" class="w-4 h-4 text-neutral-400"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">{{ t('settings.advanced.section_label') }}</span>
+                            <div class="w-full flex items-center justify-between gap-2 px-6 py-4 bg-neutral-50 hover:bg-neutral-100 transition-colors">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <button type="button"
+                                            @click="advancedOpen = !advancedOpen"
+                                            :aria-expanded="advancedOpen ? 'true' : 'false'"
+                                            class="flex items-center gap-3 text-left cursor-pointer">
+                                        <i data-lucide="settings-2" class="w-4 h-4 text-neutral-400"></i>
+                                        <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">{{ t('settings.advanced.section_label') }}</span>
+                                    </button>
+                                    {{ ui.hint_icon(t('settings.advanced.section_hint'), t('settings.advanced.section_label')) }}
                                 </div>
-                                <div class="flex items-center gap-2">
+                                <button type="button"
+                                        @click="advancedOpen = !advancedOpen"
+                                        :aria-label="window.t('settings.advanced.section_label')"
+                                        class="flex items-center gap-2 cursor-pointer">
                                     <span class="badge bg-amber-50 text-amber-700 border-amber-200">
                                         {{ t('settings.global.restart_badge') }}
                                     </span>
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-neutral-400 transition-transform duration-200"
                                        :class="advancedOpen && 'rotate-180'"></i>
-                                </div>
-                            </button>
+                                </button>
+                            </div>
                             <div x-show="advancedOpen" x-cloak>
                                 <div class="border-t border-neutral-200">
                                     <!-- Distributed inference subsection -->
@@ -1466,7 +1498,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="cpu" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.integrations.external_engines.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.integrations.external_engines.section_label'), t('settings.integrations.external_engines.section_hint')) }}
+                                    </span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span class="badge bg-neutral-200 text-neutral-600 border-neutral-300">Splash</span>
@@ -1761,7 +1795,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="file-text" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.integrations.markitdown.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.integrations.markitdown.section_label'), t('settings.integrations.markitdown.section_hint')) }}
+                                    </span>
                                 </div>
                                 <span class="badge bg-neutral-200 text-neutral-600 border-neutral-300">{{ t('settings.integrations.markitdown.formats_badge') }}</span>
                             </div>
@@ -1853,7 +1889,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="audio-lines" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.integrations.macos_say.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.integrations.macos_say.section_label'), t('settings.integrations.macos_say.section_hint')) }}
+                                    </span>
                                 </div>
                                 <span class="badge bg-neutral-200 text-neutral-600 border-neutral-300 font-mono">macos-say</span>
                             </div>
@@ -1878,7 +1916,9 @@
                             <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                                 <div class="flex items-center gap-3">
                                     <i data-lucide="globe" class="w-4 h-4 text-neutral-500"></i>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('settings.integrations.websearch.section_label') }}</span>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                        {{ ui.static_hint(t('settings.integrations.websearch.section_label'), t('settings.integrations.websearch.section_hint')) }}
+                                    </span>
                                 </div>
                                 <span class="badge bg-neutral-200 text-neutral-600 border-neutral-300">{{ t('settings.integrations.websearch.providers_badge') }}</span>
                             </div>
@@ -2078,33 +2118,54 @@
                         <div class="overflow-x-auto">
                         <!-- Table Header -->
                         <div class="flex items-center gap-4 px-4 sm:px-6 py-3 bg-neutral-50 border-b border-neutral-200 text-xs font-bold uppercase tracking-wider text-neutral-500">
-                            <div class="flex-1 min-w-0 flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('id')">
-                                {{ t('settings.models.table.model') }}
-                                <span x-show="sortBy === 'id'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="flex-1 min-w-0 flex items-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('id')">
+                                    {{ t('settings.models.table.model') }}
+                                    <span x-show="sortBy === 'id'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('models.manager.table.model_hint'), t('settings.models.table.model')) }}
                             </div>
-                            <div class="hidden sm:flex w-20 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('type')">
-                                {{ t('settings.models.table.type') }}
-                                <span x-show="sortBy === 'type'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="hidden sm:flex w-20 text-center items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('type')">
+                                    {{ t('settings.models.table.type') }}
+                                    <span x-show="sortBy === 'type'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('models.manager.table.type_hint'), t('settings.models.table.type')) }}
                             </div>
-                            <div class="hidden sm:flex w-60 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('size')">
-                                {{ t('settings.models.table.size') }}
-                                <span x-show="sortBy === 'size'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="hidden sm:flex w-60 text-center items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('size')">
+                                    {{ t('settings.models.table.size') }}
+                                    <span x-show="sortBy === 'size'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('models.manager.table.size_hint'), t('settings.models.table.size')) }}
                             </div>
-                            <div class="w-20 text-center flex items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('loaded')">
-                                {{ t('settings.models.table.status') }}
-                                <span x-show="sortBy === 'loaded'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="w-20 text-center flex items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('loaded')">
+                                    {{ t('settings.models.table.status') }}
+                                    <span x-show="sortBy === 'loaded'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('settings.models.table.status_hint'), t('settings.models.table.status')) }}
                             </div>
-                            <div class="hidden sm:flex w-12 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('pinned')">
-                                {{ t('settings.models.table.pin') }}
-                                <span x-show="sortBy === 'pinned'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="hidden sm:flex w-12 text-center items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('pinned')">
+                                    {{ t('settings.models.table.pin') }}
+                                    <span x-show="sortBy === 'pinned'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('settings.models.table.pin_on_tooltip'), t('settings.models.table.pin')) }}
                             </div>
-                            <div class="hidden sm:flex w-12 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('is_hidden')">
-                                {{ t('settings.models.table.visible') }}
-                                <span x-show="sortBy === 'is_hidden'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="hidden sm:flex w-12 text-center items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('is_hidden')">
+                                    {{ t('settings.models.table.visible') }}
+                                    <span x-show="sortBy === 'is_hidden'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('settings.models.table.visible_on_tooltip'), t('settings.models.table.visible')) }}
                             </div>
-                            <div class="hidden sm:flex w-14 text-center items-center justify-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('is_default')">
-                                {{ t('settings.models.table.default') }}
-                                <span x-show="sortBy === 'is_default'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                            <div class="hidden sm:flex w-14 text-center items-center justify-center gap-1">
+                                <span class="inline-flex items-center gap-1 cursor-pointer hover:text-neutral-700 select-none" @click="toggleSort('is_default')">
+                                    {{ t('settings.models.table.default') }}
+                                    <span x-show="sortBy === 'is_default'" x-text="sortOrder === 'asc' ? '▲' : '▼'" class="text-caption"></span>
+                                </span>
+                                {{ ui.hint_icon(t('settings.models.table.default_on_tooltip'), t('settings.models.table.default')) }}
                             </div>
                             <div class="w-10 text-center"></div>
                         </div>
@@ -2174,8 +2235,7 @@
 
                                         <!-- Type -->
                                         <div class="hidden sm:block w-20 text-center flex-shrink-0">
-                                            <span class="badge bg-neutral-100 text-neutral-600"
-                                                  x-text="model.model_type || 'llm'"></span>
+                                            {{ ui.hint_badge("model.model_type || 'llm'", "modelTypeHint(model.model_type || 'llm')", "'bg-neutral-100 text-neutral-600'", "model.model_type || 'llm'") }}
                                         </div>
 
                                         <!-- Size -->
@@ -2423,6 +2483,7 @@
                         <h2 class="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">{{ t('settings.theme.section_label') }}</h2>
                         <div class="flex items-center gap-3">
                             <h3 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('settings.theme.heading') }}</h3>
+                            {{ ui.hint_icon(t('settings.theme.heading_hint'), t('settings.theme.heading')) }}
                             <span x-show="customThemeActive" x-cloak class="badge bg-emerald-50 text-emerald-700 border-emerald-200">{{ t('settings.theme.active_badge') }}</span>
                         </div>
                         <p class="text-sm text-neutral-500 mt-2">{{ t('settings.theme.description') }}</p>

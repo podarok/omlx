@@ -1,13 +1,18 @@
+{% import "components/ui.html" as ui %}
 <!-- Runtime Cache Observability / 运行时缓存可观测性 -->
 <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
     <div class="lg:hidden flex flex-col gap-3 px-4 py-4 bg-neutral-100 border-b border-neutral-200">
         <div class="flex items-center gap-3 min-w-0">
             <i data-lucide="database" class="w-4 h-4 text-neutral-500 shrink-0"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600 break-words">{{ t('status.runtime_cache.observability') }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600 break-words">
+                {{ ui.static_hint(t('status.runtime_cache.observability'), t('status.runtime_cache.observability_hint')) }}
+            </span>
         </div>
         <div class="flex flex-col gap-2 min-w-0">
             <div x-show="stats.runtime_cache?.hot_cache_max_bytes > 0 && stats.runtime_cache?.models?.length > 0" class="flex flex-wrap items-center gap-2 min-w-0">
-                <span class="text-xs text-neutral-400 shrink-0">{{ t('status.runtime_cache.tier_memory') }}</span>
+                <span class="text-xs text-neutral-400 shrink-0">
+                    {{ ui.static_hint(t('status.runtime_cache.tier_memory'), t('status.runtime_cache.tier_memory_hint')) }}
+                </span>
                 <div class="w-20 h-2 rounded-full overflow-hidden gauge-track shrink-0">
                     <div class="h-full bg-amber-400 rounded-full transition-all duration-500"
                          :style="'width: ' + runtimeHotCachePercent + '%'"></div>
@@ -35,7 +40,9 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <span class="text-xs text-neutral-400 shrink-0">{{ t('status.runtime_cache.tier_ssd') }}</span>
+                <span class="text-xs text-neutral-400 shrink-0">
+                    {{ ui.static_hint(t('status.runtime_cache.tier_ssd'), t('status.runtime_cache.tier_ssd_hint')) }}
+                </span>
                 <div class="w-20 h-2 rounded-full overflow-hidden gauge-track shrink-0">
                     <div class="h-full bg-amber-400 rounded-full transition-all duration-500"
                          :style="'width: ' + runtimeSsdCachePercent + '%'"></div>
@@ -67,12 +74,16 @@
     <div class="hidden lg:flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
         <div class="flex items-center gap-3">
             <i data-lucide="database" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.runtime_cache.observability') }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                {{ ui.static_hint(t('status.runtime_cache.observability'), t('status.runtime_cache.observability_hint')) }}
+            </span>
         </div>
         <div class="flex items-center gap-2">
             <!-- Memory gauge (only when hot cache is enabled AND models are loaded) -->
             <div x-show="stats.runtime_cache?.hot_cache_max_bytes > 0 && stats.runtime_cache?.models?.length > 0" class="flex items-center gap-2">
-                <span class="text-xs text-neutral-400">{{ t('status.runtime_cache.tier_memory') }}</span>
+                <span class="text-xs text-neutral-400">
+                    {{ ui.static_hint(t('status.runtime_cache.tier_memory'), t('status.runtime_cache.tier_memory_hint')) }}
+                </span>
                 <div class="w-20 h-2 rounded-full overflow-hidden gauge-track">
                     <div class="h-full bg-amber-400 rounded-full transition-all duration-500"
                          :style="'width: ' + runtimeHotCachePercent + '%'"></div>
@@ -103,7 +114,9 @@
             <span x-show="stats.runtime_cache?.hot_cache_max_bytes > 0 && stats.runtime_cache?.models?.length > 0" class="text-neutral-300 text-xs select-none">|</span>
             <!-- SSD gauge (always visible) -->
             <div class="flex items-center gap-2">
-                <span class="text-xs text-neutral-400">{{ t('status.runtime_cache.tier_ssd') }}</span>
+                <span class="text-xs text-neutral-400">
+                    {{ ui.static_hint(t('status.runtime_cache.tier_ssd'), t('status.runtime_cache.tier_ssd_hint')) }}
+                </span>
                 <div class="w-20 h-2 rounded-full overflow-hidden gauge-track">
                     <div class="h-full bg-amber-400 rounded-full transition-all duration-500"
                          :style="'width: ' + runtimeSsdCachePercent + '%'"></div>
@@ -132,7 +145,7 @@
             </div>
         </div>
     </div>
-    <div class="px-6 py-4 space-y-3">
+    <div class="px-4 sm:px-6 py-4 space-y-3">
         <div x-show="stats.runtime_cache?.ssd_cache_unavailable" x-cloak
              class="px-4 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl flex items-center gap-2">
             <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
@@ -141,12 +154,16 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div>
-                <div class="text-neutral-400 mb-1">{{ t('status.runtime_cache.active_base_path') }}</div>
+                <div class="text-neutral-500 mb-1">
+                    {{ ui.static_hint(t('status.runtime_cache.active_base_path'), t('status.runtime_cache.active_base_path_hint'), 'base_path') }}
+                </div>
                 <code class="block px-2 py-1 rounded bg-neutral-50 text-neutral-700 break-all"
                       x-text="stats.runtime_cache?.base_path || '-' "></code>
             </div>
             <div>
-                <div class="text-neutral-400 mb-1">{{ t('status.runtime_cache.effective_ssd_dir') }}</div>
+                <div class="text-neutral-500 mb-1">
+                    {{ ui.static_hint(t('status.runtime_cache.effective_ssd_dir'), t('status.runtime_cache.effective_ssd_dir_hint'), 'ssd_cache_dir') }}
+                </div>
                 <code class="block px-2 py-1 rounded bg-neutral-50 text-neutral-700 break-all"
                       x-text="stats.runtime_cache?.ssd_cache_dir || '-' "></code>
             </div>
@@ -154,7 +171,9 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div>
-                <div class="text-neutral-400 mb-1">{{ t('status.runtime_cache.response_state_dir') }}</div>
+                <div class="text-neutral-500 mb-1">
+                    {{ ui.static_hint(t('status.runtime_cache.response_state_dir'), t('status.runtime_cache.response_state_dir_hint'), 'response-state') }}
+                </div>
                 <code class="block px-2 py-1 rounded bg-neutral-50 text-neutral-700 break-all"
                       x-text="stats.runtime_cache?.response_state_dir || '-' "></code>
             </div>
@@ -166,23 +185,32 @@
              :class="stats.runtime_cache?.hot_cache_max_bytes > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'"
              class="grid gap-3 border border-neutral-100 rounded-lg p-3">
             <div>
-                <p class="text-xs text-neutral-400 mb-0.5">{{ t('status.runtime_cache.prefix_hit_rate') }}</p>
-                <p class="text-lg font-bold text-neutral-900"
+                <p class="text-xs text-neutral-500 mb-0.5">
+                    {{ ui.static_hint(t('status.runtime_cache.prefix_hit_rate'), t('status.runtime_cache.prefix_hit_rate_hint'), 'prefix_hit_rate') }}
+                </p>
+                <p class="text-lg font-bold tabular-nums"
+                   :class="(c.prefix_hit_rate || 0) >= 0.9 ? 'text-green-700' : ((c.prefix_hit_rate || 0) >= 0.6 ? 'text-amber-700' : 'text-neutral-900')"
                    x-text="((c.prefix_hit_rate || 0) * 100).toFixed(1) + '%'"></p>
             </div>
             <div x-show="stats.runtime_cache?.hot_cache_max_bytes > 0">
-                <p class="text-xs text-neutral-400 mb-0.5">{{ t('status.runtime_cache.memory_hit_rate') }}</p>
-                <p class="text-lg font-bold text-neutral-900"
+                <p class="text-xs text-neutral-500 mb-0.5">
+                    {{ ui.static_hint(t('status.runtime_cache.memory_hit_rate'), t('status.runtime_cache.memory_hit_rate_hint'), 'ssd_hot_rate') }}
+                </p>
+                <p class="text-lg font-bold text-neutral-900 tabular-nums"
                    x-text="((c.ssd_hot_rate || 0) * 100).toFixed(1) + '%'"></p>
             </div>
             <div>
-                <p class="text-xs text-neutral-400 mb-0.5">{{ t('status.runtime_cache.prefix_evictions') }}</p>
-                <p class="text-lg font-bold text-neutral-900"
+                <p class="text-xs text-neutral-500 mb-0.5">
+                    {{ ui.static_hint(t('status.runtime_cache.prefix_evictions'), t('status.runtime_cache.prefix_evictions_hint'), 'evictions') }}
+                </p>
+                <p class="text-lg font-bold text-neutral-900 tabular-nums"
                    x-text="(c.evictions || 0).toLocaleString()"></p>
             </div>
             <div x-show="stats.runtime_cache?.hot_cache_max_bytes > 0">
-                <p class="text-xs text-neutral-400 mb-0.5">{{ t('status.runtime_cache.memory_evictions') }}</p>
-                <p class="text-lg font-bold text-neutral-900"
+                <p class="text-xs text-neutral-500 mb-0.5">
+                    {{ ui.static_hint(t('status.runtime_cache.memory_evictions'), t('status.runtime_cache.memory_evictions_hint'), 'hot_cache_evictions') }}
+                </p>
+                <p class="text-lg font-bold text-neutral-900 tabular-nums"
                    x-text="(c.hot_cache_evictions || 0).toLocaleString()"></p>
             </div>
         </div>
@@ -192,14 +220,14 @@
             <table class="min-w-full text-xs">
                 <thead class="bg-neutral-50 text-neutral-500 uppercase tracking-wider">
                     <tr>
-                        <th class="px-3 py-2 text-left">{{ t('status.runtime_cache.col_model') }}</th>
-                        <th class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_block_size') }}</th>
-                        <th class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_indexed_blocks') }}</th>
-                        <th class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_subblock_cache') }}</th>
-                        <th class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_ssd_files') }}</th>
-                        <th class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_ssd_size') }}</th>
-                        <th x-show="stats.runtime_cache?.hot_cache_max_bytes > 0" class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_memory_entries') }}</th>
-                        <th x-show="stats.runtime_cache?.hot_cache_max_bytes > 0" class="px-3 py-2 text-right">{{ t('status.runtime_cache.col_memory_size') }}</th>
+                        <th class="px-3 py-2 text-left">{{ ui.static_hint(t('status.runtime_cache.col_model'), t('status.runtime_cache.col_model_hint')) }}</th>
+                        <th class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_block_size'), t('status.runtime_cache.col_block_size_hint'), 'block_size', 'ml-auto') }}</th>
+                        <th class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_indexed_blocks'), t('status.runtime_cache.col_indexed_blocks_hint'), 'indexed_blocks', 'ml-auto') }}</th>
+                        <th class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_subblock_cache'), t('status.runtime_cache.col_subblock_cache_hint'), 'sub_block_cache', 'ml-auto') }}</th>
+                        <th class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_ssd_files'), t('status.runtime_cache.col_ssd_files_hint'), 'num_files', 'ml-auto') }}</th>
+                        <th class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_ssd_size'), t('status.runtime_cache.col_ssd_size_hint'), 'total_size_bytes', 'ml-auto') }}</th>
+                        <th x-show="stats.runtime_cache?.hot_cache_max_bytes > 0" class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_memory_entries'), t('status.runtime_cache.col_memory_entries_hint'), 'hot_cache_entries', 'ml-auto') }}</th>
+                        <th x-show="stats.runtime_cache?.hot_cache_max_bytes > 0" class="px-3 py-2 text-right">{{ ui.static_hint(t('status.runtime_cache.col_memory_size'), t('status.runtime_cache.col_memory_size_hint'), 'hot_cache_size_bytes', 'ml-auto') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-neutral-100 text-neutral-700">
@@ -207,12 +235,30 @@
                         <tr>
                             <td class="px-3 py-2 font-medium">
                                 <span x-text="m.id"></span>
-                                <span x-show="m.cache_tier === 'splash'" x-cloak
-                                      class="badge ml-1.5 bg-neutral-100 text-neutral-600 border-neutral-200"
-                                      x-text="window.t('status.runtime_cache.splash_badge')"></span>
-                                <span x-show="m.cache_tier === 'rank-prompt-snapshot'" x-cloak
-                                      class="badge ml-1.5 bg-violet-50 text-violet-600 border-violet-200"
-                                      x-text="window.t('cluster.badge.label')"></span>
+                                <button type="button"
+                                        x-show="m.cache_tier === 'splash'" x-cloak
+                                        class="badge hint-badge ml-1.5 bg-neutral-100 text-neutral-600 border-neutral-200"
+                                        title="{{ t('status.runtime_cache.splash_badge_hint') }}"
+                                        :aria-describedby="hint.el === $el && hint.open ? 'ui-hint-popover' : null"
+                                        @mouseenter="showHint($el, $el.getAttribute('title'), 'cache_tier=splash')"
+                                        @mouseleave="hideHint($el)"
+                                        @focus="showHint($el, $el.getAttribute('title'), 'cache_tier=splash')"
+                                        @blur="hideHint($el)"
+                                        @click.stop="toggleHint($el, $el.getAttribute('title'), 'cache_tier=splash')"
+                                        @keydown.escape.stop="closeHint()"
+                                        x-text="window.t('status.runtime_cache.splash_badge')"></button>
+                                <button type="button"
+                                        x-show="m.cache_tier === 'rank-prompt-snapshot'" x-cloak
+                                        class="badge hint-badge ml-1.5 bg-violet-50 text-violet-600 border-violet-200"
+                                        title="{{ t('status.runtime_cache.cluster_badge_hint') }}"
+                                        :aria-describedby="hint.el === $el && hint.open ? 'ui-hint-popover' : null"
+                                        @mouseenter="showHint($el, $el.getAttribute('title'), 'cache_tier=rank-prompt-snapshot')"
+                                        @mouseleave="hideHint($el)"
+                                        @focus="showHint($el, $el.getAttribute('title'), 'cache_tier=rank-prompt-snapshot')"
+                                        @blur="hideHint($el)"
+                                        @click.stop="toggleHint($el, $el.getAttribute('title'), 'cache_tier=rank-prompt-snapshot')"
+                                        @keydown.escape.stop="closeHint()"
+                                        x-text="window.t('cluster.badge.label')"></button>
                                 <div x-show="m.cache_tier === 'splash' && m.splash_cache" x-cloak
                                      class="text-caption font-normal text-neutral-400 mt-0.5"
                                      x-text="window.t('status.runtime_cache.splash_reused') + ' ' + formatNumber(m.splash_cache?.reused_tokens || 0) + ' ' + window.t('status.runtime_cache.splash_tok') + ' · ' + window.t('status.runtime_cache.splash_state') + ' ' + formatNumber(m.splash_cache?.state_entries || 0) + ' · ' + formatSizeBytes(m.splash_cache?.state_bytes || 0)"></div>

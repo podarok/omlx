@@ -112,12 +112,13 @@
     const LOG_OVERSCAN = 8;
     // Serving Stats tiles by id (see DashboardLayout.SERVING_TILE_IDS).
     const SERVING_STAT_TILES = {
-        requests: { label: 'status.kpi.requests', field: 'total_requests' },
-        prefill_tokens: { label: 'status.stat.total_tokens', field: 'total_prompt_tokens' },
-        cached_tokens: { label: 'status.stat.cached_tokens', field: 'total_cached_tokens' },
-        cache_efficiency: { label: 'status.stat.cache_efficiency', field: 'cache_efficiency', unit: '%' },
-        generated_tokens: { label: 'status.stat.generated_tokens', field: 'total_completion_tokens' },
+        requests: { label: 'status.kpi.requests', hint: 'status.kpi.requests_hint', field: 'total_requests' },
+        prefill_tokens: { label: 'status.stat.total_tokens', hint: 'status.stat.total_tokens_hint', field: 'total_prompt_tokens' },
+        cached_tokens: { label: 'status.stat.cached_tokens', hint: 'status.stat.cached_tokens_hint', field: 'total_cached_tokens' },
+        cache_efficiency: { label: 'status.stat.cache_efficiency', hint: 'status.stat.cache_efficiency_hint', field: 'cache_efficiency', unit: '%' },
+        generated_tokens: { label: 'status.stat.generated_tokens', hint: 'status.stat.generated_tokens_hint', field: 'total_completion_tokens' },
     };
+    const ORGAN_FIRE_GATE = 0.02;
     // Static class strings so Tailwind keeps them; indexed by tile count.
     // Phones pair the tiles two per row; wider screens step up to three or four.
     const SERVING_STAT_GRID_CLASSES = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-2 lg:grid-cols-3', 'grid-cols-2 lg:grid-cols-4'];
@@ -2098,6 +2099,63 @@
             // Floating tooltip shared by preset/profile pills (position:fixed escapes
             // the scroll container's overflow clipping, unlike absolute+group-hover).
             tip: { visible: false, text: '', x: 0, y: 0 },
+            // Accessible contextual hint popover (hover, focus, click, Escape).
+            hint: { open: false, el: null, text: '', raw: '', style: '' },
+            // Live CORTEX organ telemetry from /admin/api/ec-training/organs-live.
+            organsLive: null,
+            _organsLiveTimer: null,
+
+            showHint(el, text, raw) {
+                if (!el || !text) return;
+                const pop = this.$refs && this.$refs.hintPopover;
+                if (pop) {
+                    const container = el.closest('dialog') || this.$root;
+                    if (pop.parentElement !== container) {
+                        Alpine.mutateDom(() => container.appendChild(pop));
+                    }
+                }
+                this.hint = {
+                    open: true,
+                    el,
+                    text: String(text),
+                    raw: raw ? String(raw) : '',
+                    style: 'visibility:hidden;left:0;top:0;',
+                };
+                this.$nextTick(() => this.positionHint());
+            },
+            positionHint() {
+                const pop = this.$refs && this.$refs.hintPopover;
+                const el = this.hint.el;
+                if (!pop || !el || !this.hint.open) return;
+                const rect = el.getBoundingClientRect();
+                const pw = pop.offsetWidth || 280;
+                const ph = pop.offsetHeight || 80;
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                let left = rect.left;
+                if (left + pw > vw - 12) left = vw - pw - 12;
+                if (left < 12) left = 12;
+                let top = rect.bottom + 8;
+                if (top + ph > vh - 12) {
+                    top = Math.max(12, rect.top - ph - 8);
+                }
+                this.hint.style = 'left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
+            },
+            hideHint(el) {
+                if (this.hint.el === el) this.closeHint();
+            },
+            toggleHint(el, text, raw) {
+                if (this.hint.open && this.hint.el === el) {
+                    this.closeHint();
+                } else {
+                    this.showHint(el, text, raw);
+                }
+            },
+            closeHint() {
+                if (this.hint.open) {
+                    this.hint = { open: false, el: null, text: '', raw: '', style: '' };
+                }
+            },
 
             showTip(el, text) {
                 if (!text) return;
@@ -4530,13 +4588,92 @@
                 return ids.map(id => {
                     const tile = SERVING_STAT_TILES[id];
                     const raw = source[tile.field] ?? 0;
+                    let toneClass = 'text-neutral-900';
+                    if (id === 'cache_efficiency' && (source.total_prompt_tokens || 0) > 0) {
+                        const pct = Number(raw) || 0;
+                        toneClass = pct >= 90 ? 'text-green-700' : (pct >= 60 ? 'text-amber-700' : 'text-red-600');
+                    }
                     return {
                         id,
                         label: window.t(tile.label),
+                        hint: window.t(tile.hint),
+                        raw: tile.field,
+                        toneClass,
                         value: tile.unit === '%' ? raw.toFixed(1) : this.formatServingCount(raw),
                         unit: tile.unit || '',
                     };
                 });
+            },
+            generationTpsClass(tps) {
+                const v = Number(tps) || 0;
+                if (v <= 0) return 'text-neutral-900';
+                if (v < 20) return 'text-red-600';
+                if (v >= 45) return 'text-green-700';
+                return 'text-amber-700';
+            },
+            organFireRate() {
+                const live = this.organsLive;
+                if (!live || !live.positions_seen) return null;
+                return Number(live.positions_fired || 0) / Number(live.positions_seen);
+            },
+            organFirePctText() {
+                const rate = this.organFireRate();
+                if (rate == null) return '—';
+                const pct = 100 * rate;
+                if (pct === 0) return '0%';
+                if (pct < 0.1) return pct.toFixed(3) + '%';
+                if (pct < 10) return pct.toFixed(2) + '%';
+                return pct.toFixed(1) + '%';
+            },
+            organGateClass() {
+                const rate = this.organFireRate();
+                if (rate == null) return 'text-neutral-400';
+                return rate > ORGAN_FIRE_GATE ? 'text-red-600' : 'text-green-700';
+            },
+            organFireMainText() {
+                const rate = this.organFireRate();
+                if (rate == null) return window.t('status.organs.no_positions_yet');
+                return this.organFirePctText() + ' ' + window.t('status.organs.of_positions');
+            },
+            organRequestsSummary() {
+                const live = this.organsLive;
+                if (!live) return '';
+                return window.t('status.organs.requests_summary')
+                    .replace('{fired}', Number(live.requests_with_fire || 0).toLocaleString())
+                    .replace('{total}', Number(live.requests || 0).toLocaleString());
+            },
+            organPositionsRaw() {
+                const live = this.organsLive;
+                if (!live) return '';
+                return Number(live.positions_fired || 0).toLocaleString()
+                    + ' / ' + Number(live.positions_seen || 0).toLocaleString()
+                    + ' · ' + window.t('status.organs.gate_raw');
+            },
+            organModeText(mode) {
+                if (mode === 'observe') return window.t('status.organs.mode_observe_badge');
+                if (mode === 'apply') return window.t('status.organs.mode_apply_badge');
+                return mode || '';
+            },
+            organModeHint(mode) {
+                if (mode === 'observe') return window.t('status.organs.mode_observe_hint');
+                if (mode === 'apply') return window.t('status.organs.mode_apply_hint');
+                return window.t('status.organs.mode_unknown_hint');
+            },
+            organModeBadgeClass(mode) {
+                if (mode === 'apply') return 'bg-blue-50 text-blue-700 border-blue-200';
+                return 'bg-neutral-100 text-neutral-600 border-neutral-200';
+            },
+            engineHint(key, engine) {
+                const norm = String(key || engine?.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                const k = 'status.engines.hint.' + norm;
+                const val = window.t(k);
+                return val !== k ? val : window.t('status.engines.hint_default');
+            },
+            modelTypeHint(type) {
+                const norm = String(type || 'llm').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                const k = 'models.type_hint.' + norm;
+                const val = window.t(k);
+                return val !== k ? val : window.t('models.type_hint.default');
             },
             get servingStatGridClass() {
                 return SERVING_STAT_GRID_CLASSES[this.servingStatTiles.length] || '';
@@ -5323,7 +5460,7 @@
                 try {
                     await fetch('/admin/api/stats/clear', { method: 'POST' });
                     this.showClearStatsConfirm = false;
-                    await this.loadStats();
+                    await Promise.all([this.loadStats(), this.loadOrgansLive()]);
                 } catch (err) {
                     console.error('Failed to clear stats:', err);
                     this.showClearStatsConfirm = false;
@@ -5334,7 +5471,7 @@
                 try {
                     await fetch('/admin/api/stats/clear-alltime', { method: 'POST' });
                     this.showClearAlltimeConfirm = false;
-                    await this.loadStats();
+                    await Promise.all([this.loadStats(), this.loadOrgansLive()]);
                 } catch (err) {
                     console.error('Failed to clear all-time stats:', err);
                     this.showClearAlltimeConfirm = false;
@@ -5369,18 +5506,35 @@
                 }
             },
 
+            async loadOrgansLive() {
+                try {
+                    const r = await fetch('/admin/api/ec-training/organs-live', { credentials: 'same-origin' });
+                    this.organsLive = r.ok ? await r.json() : null;
+                } catch (err) {
+                    this.organsLive = null;
+                }
+            },
+
             startStatsRefresh() {
                 this.stopStatsRefresh();
                 this.loadStats();
+                this.loadOrgansLive();
                 this._statsRefreshTimer = setInterval(() => {
                     this.loadStats(false);
                 }, 500);
+                this._organsLiveTimer = setInterval(() => {
+                    this.loadOrgansLive();
+                }, 5000);
             },
 
             stopStatsRefresh() {
                 if (this._statsRefreshTimer) {
                     clearInterval(this._statsRefreshTimer);
                     this._statsRefreshTimer = null;
+                }
+                if (this._organsLiveTimer) {
+                    clearInterval(this._organsLiveTimer);
+                    this._organsLiveTimer = null;
                 }
             },
 

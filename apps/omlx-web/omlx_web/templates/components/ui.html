@@ -14,3 +14,94 @@
     {%- endfor %}
 </div>
 {%- endmacro %}
+
+{% macro hint_popover(popover_id='ui-hint-popover') -%}
+<div id="{{ popover_id }}"
+     x-ref="hintPopover"
+     x-show="hint.open"
+     x-cloak
+     role="tooltip"
+     class="hint-popover"
+     :style="hint.style">
+    <div x-text="hint.text"></div>
+    <div x-show="hint.raw" class="hint-popover__raw" x-text="hint.raw"></div>
+</div>
+{%- endmacro %}
+
+{% macro hint_term(label_expr, hint_expr, raw_expr="''", extra_class='', popover_id='ui-hint-popover') -%}
+<button type="button"
+        class="hint-term {{ extra_class }}"
+        :title="{{ hint_expr }}"
+        :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
+        @mouseenter="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @keydown.escape.stop="closeHint()">
+    <span class="hint-term__label" x-text="{{ label_expr }}"></span>
+    <svg class="hint-term__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+    </svg>
+</button>
+{%- endmacro %}
+
+{% macro static_hint(label_text, hint_text, raw_text='', extra_class='', popover_id='ui-hint-popover') -%}
+<button type="button"
+        class="hint-term {{ extra_class }}"
+        title="{{ hint_text }}"
+        :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
+        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @keydown.escape.stop="closeHint()">
+    <span class="hint-term__label">{{ label_text }}</span>
+    <svg class="hint-term__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+    </svg>
+</button>
+{%- endmacro %}
+
+{% macro hint_icon(hint_text, aria_label='', raw_text='', extra_class='', popover_id='ui-hint-popover') -%}
+<button type="button"
+        class="hint-icon-btn {{ extra_class }}"
+        title="{{ hint_text }}"
+        aria-label="{{ aria_label or hint_text }}"
+        :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
+        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @keydown.escape.stop="closeHint()">
+    <svg class="hint-icon-btn__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+    </svg>
+</button>
+{%- endmacro %}
+
+{% macro hint_badge(label_expr, hint_expr, class_expr="''", raw_expr="''", extra_class='', popover_id='ui-hint-popover') -%}
+<button type="button"
+        class="badge hint-badge {{ extra_class }}"
+        :class="{{ class_expr }}"
+        :title="{{ hint_expr }}"
+        :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
+        @mouseenter="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @mouseleave="hideHint($el)"
+        @focus="showHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @blur="hideHint($el)"
+        @click.stop="toggleHint($el, {{ hint_expr }}, {{ raw_expr }})"
+        @keydown.escape.stop="closeHint()"
+        x-text="{{ label_expr }}"></button>
+{%- endmacro %}

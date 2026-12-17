@@ -1,9 +1,12 @@
+{% import "components/ui.html" as ui %}
 <!-- Active Models -->
 <div class="bg-white rounded-2xl border border-neutral-200">
     <div class="lg:hidden flex flex-col gap-2 px-4 py-4 bg-neutral-100 border-b border-neutral-200 rounded-t-2xl">
         <div class="flex items-center gap-3">
             <i data-lucide="activity" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.active_models.section_label') }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                {{ ui.static_hint(t('status.active_models.section_label'), t('status.active_models.section_hint')) }}
+            </span>
         </div>
         <div class="flex flex-col gap-1.5 w-full min-w-0">
             <div class="w-full h-2.5 gauge-track rounded-full overflow-hidden relative shrink-0">
@@ -15,14 +18,17 @@
                      :style="activeModelsSoftMarkerStyle">
                 </div>
             </div>
-            <span class="text-xs font-medium text-neutral-500"
-                  x-text="activeModelsPressureLabel()"></span>
+            <span class="text-xs font-medium text-neutral-500">
+                {{ ui.hint_term('activeModelsPressureLabel()', "window.t('status.active_models.pressure_hint')", "''", 'text-left') }}
+            </span>
         </div>
     </div>
     <div class="hidden lg:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200 rounded-t-2xl">
         <div class="flex items-center gap-3">
             <i data-lucide="activity" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.active_models.section_label') }}</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                {{ ui.static_hint(t('status.active_models.section_label'), t('status.active_models.section_hint')) }}
+            </span>
         </div>
         <div class="flex items-center gap-3">
             <!-- Memory progress bar -->
@@ -36,8 +42,9 @@
                          :style="activeModelsSoftMarkerStyle">
                     </div>
                 </div>
-                <span class="text-xs font-medium text-neutral-500 whitespace-nowrap"
-                      x-text="activeModelsPressureLabel()"></span>
+                <span class="text-xs font-medium text-neutral-500 whitespace-nowrap">
+                    {{ ui.hint_term('activeModelsPressureLabel()', "window.t('status.active_models.pressure_hint')", "''", 'whitespace-nowrap') }}
+                </span>
             </div>
         </div>
     </div>
@@ -66,11 +73,10 @@
                             </button>
                         </div>
                         <div class="mt-1 flex flex-wrap items-center gap-1" x-show="m.cluster" x-cloak>
-                            <span class="badge bg-violet-50 text-violet-600 border-violet-200"
-                                  x-text="clusterBadgeLabel(m.cluster)"></span>
-                            <span x-show="m.cluster?.live?.stale"
-                                  class="badge bg-amber-50 text-amber-700 border-amber-200"
-                                  x-text="window.t('cluster.badge.stale')"></span>
+                            {{ ui.hint_badge('clusterBadgeLabel(m.cluster)', "window.t('status.active_models.cluster_badge_hint')", "'bg-violet-50 text-violet-600 border-violet-200'") }}
+                            <template x-if="m.cluster?.live?.stale">
+                                {{ ui.hint_badge("window.t('cluster.badge.stale')", "window.t('status.active_models.cluster_stale_hint')", "'bg-amber-50 text-amber-700 border-amber-200'", "'stale'") }}
+                            </template>
                         </div>
                         <div class="mt-1.5 space-y-1 min-w-0">
                             <template x-if="m.is_loading">
@@ -82,23 +88,23 @@
                             <template x-if="!m.is_loading && m.prefilling && m.prefilling.length > 0">
                                 <div class="flex items-center gap-1.5 text-xs text-blue-700 font-medium">
                                     <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0"></span>
-                                    <span x-text="m.prefilling.length + ' PP' + (m.active_requests > 0 ? ' · ' + m.active_requests + ' ' + window.t('status.active_models.req') : '')"></span>
+                                    {{ ui.hint_term("m.prefilling.length + ' ' + window.t('status.active_models.reading_prompt') + (m.active_requests > 0 ? ' · ' + m.active_requests + ' ' + window.t('status.active_models.req') : '')", "window.t('status.active_models.prefilling_hint')", "'PP'") }}
                                 </div>
                             </template>
                             <template x-if="!m.is_loading && (!m.prefilling || m.prefilling.length === 0) && m.active_requests > 0">
                                 <div class="flex items-center gap-1.5 text-xs text-green-700 font-medium">
                                     <span class="w-2 h-2 rounded-full bg-green-500 shrink-0"></span>
-                                    <span x-text="m.active_requests + ' ' + window.t('status.active_models.req')"></span>
+                                    {{ ui.hint_term("m.active_requests + ' ' + window.t('status.active_models.req')", "window.t('status.active_models.active_req_hint')") }}
                                 </div>
                             </template>
                             <template x-if="!m.is_loading && (!m.prefilling || m.prefilling.length === 0) && m.active_requests === 0">
                                 <div class="flex items-center gap-1.5 text-xs text-neutral-400 min-w-0">
                                     <span class="w-2 h-2 rounded-full bg-neutral-300 shrink-0"></span>
-                                    <span class="min-w-0"
-                                          x-text="window.t('status.active_models.idle') + (m.idle_seconds != null ? ' · ' + formatDurationShort(m.idle_seconds) : '') + (m.ttl_remaining_seconds != null ? ' · ~' + formatDurationShort(m.ttl_remaining_seconds) + ' left' : '')"></span>
+                                    {{ ui.hint_term("window.t('status.active_models.idle') + (m.idle_seconds != null ? ' · ' + formatDurationShort(m.idle_seconds) : '') + (m.ttl_remaining_seconds != null ? ' · ~' + formatDurationShort(m.ttl_remaining_seconds) + ' left' : '')", "window.t('status.active_models.idle_hint')", "'TTL'", 'min-w-0') }}
                                 </div>
                             </template>
                             <div class="text-xs text-neutral-400 font-mono min-w-0 break-all"
+                                 title="{{ t('status.active_models.memory_size_hint') }}"
                                  x-text="(m.is_loading ? window.t('status.active_models.est_prefix') : '') + modelSizeLabel(m)"></div>
                         </div>
                     </div>
@@ -129,11 +135,10 @@
                         <!-- Cluster badge -->
                         <template x-if="m.cluster">
                             <span class="flex items-center gap-1">
-                                <span class="badge bg-violet-50 text-violet-600 border-violet-200 whitespace-nowrap"
-                                      x-text="clusterBadgeLabel(m.cluster)"></span>
-                                <span x-show="m.cluster?.live?.stale" x-cloak
-                                      class="badge bg-amber-50 text-amber-700 border-amber-200 whitespace-nowrap"
-                                      x-text="window.t('cluster.badge.stale')"></span>
+                                {{ ui.hint_badge('clusterBadgeLabel(m.cluster)', "window.t('status.active_models.cluster_badge_hint')", "'bg-violet-50 text-violet-600 border-violet-200 whitespace-nowrap'") }}
+                                <template x-if="m.cluster?.live?.stale">
+                                    {{ ui.hint_badge("window.t('cluster.badge.stale')", "window.t('status.active_models.cluster_stale_hint')", "'bg-amber-50 text-amber-700 border-amber-200 whitespace-nowrap'", "'stale'") }}
+                                </template>
                             </span>
                         </template>
                     </div>
@@ -151,32 +156,34 @@
                             <template x-if="!m.is_loading && m.prefilling && m.prefilling.length > 0">
                                 <div class="flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-                                    <span class="text-xs text-blue-700 font-medium" x-text="m.prefilling.length + ' PP' + (m.active_requests > 0 ? ' · ' + m.active_requests + ' ' + window.t('status.active_models.req') : '')"></span>
+                                    {{ ui.hint_term("m.prefilling.length + ' ' + window.t('status.active_models.reading_prompt') + (m.active_requests > 0 ? ' · ' + m.active_requests + ' ' + window.t('status.active_models.req') : '')", "window.t('status.active_models.prefilling_hint')", "'PP'", 'text-xs text-blue-700 font-medium') }}
                                 </div>
                             </template>
                             <!-- Active (generation only) -->
                             <template x-if="!m.is_loading && (!m.prefilling || m.prefilling.length === 0) && m.active_requests > 0">
                                 <div class="flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                                    <span class="text-xs text-green-700 font-medium" x-text="m.active_requests + ' ' + window.t('status.active_models.req')"></span>
+                                    {{ ui.hint_term("m.active_requests + ' ' + window.t('status.active_models.req')", "window.t('status.active_models.active_req_hint')", "''", 'text-xs text-green-700 font-medium') }}
                                 </div>
                             </template>
                             <!-- Idle -->
                             <template x-if="!m.is_loading && (!m.prefilling || m.prefilling.length === 0) && m.active_requests === 0">
-                                <div class="flex items-center gap-1.5 flex-wrap">
+                                <div class="flex items-center gap-1.5 flex-wrap text-xs text-neutral-400">
                                     <span class="w-2 h-2 rounded-full bg-neutral-300"></span>
-                                    <span class="text-xs text-neutral-400">{{ t('status.active_models.idle') }}</span>
+                                    {{ ui.static_hint(t('status.active_models.idle'), t('status.active_models.idle_hint'), 'TTL') }}
                                     <template x-if="m.idle_seconds != null">
-                                        <span class="text-caption text-neutral-400" x-text="formatDurationShort(m.idle_seconds)"></span>
+                                        <span class="text-caption text-neutral-400 tabular-nums" x-text="formatDurationShort(m.idle_seconds)"></span>
                                     </template>
                                     <template x-if="m.ttl_remaining_seconds != null">
-                                        <span class="text-caption text-neutral-400" x-text="'~' + formatDurationShort(m.ttl_remaining_seconds) + ' left'"></span>
+                                        <span class="text-caption text-neutral-400 tabular-nums" x-text="'~' + formatDurationShort(m.ttl_remaining_seconds) + ' left'"></span>
                                     </template>
                                 </div>
                             </template>
                         </div>
                         <!-- Memory size -->
-                        <span class="text-xs text-neutral-400 font-mono w-60 text-right" x-text="modelSizeLabel(m)"></span>
+                        <span class="text-xs text-neutral-400 font-mono w-60 text-right">
+                            {{ ui.hint_term('modelSizeLabel(m)', "window.t('status.active_models.memory_size_hint')", "'~obs'", 'ml-auto font-mono') }}
+                        </span>
                         <!-- Unload button -->
                         <div x-show="!m.is_loading" class="relative opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all"
                              x-data="{ showTip: false }"
@@ -281,7 +288,7 @@
         </template>
     </div>
     <!-- Footer: Active/Waiting totals -->
-    <div class="px-6 py-3 bg-neutral-50 border-t rounded-b-2xl border-neutral-100 flex items-center gap-3">
+    <div class="px-4 sm:px-6 py-3 bg-neutral-50 border-t rounded-b-2xl border-neutral-100 flex flex-wrap items-center gap-3">
         <span x-show="stats.active_models.total_active_requests > 0"
               class="text-xs text-neutral-500">
             <span class="font-medium text-neutral-600" x-text="window.t('status.active_models.active') + ': ' + stats.active_models.total_active_requests"></span>
@@ -292,7 +299,9 @@
               class="text-xs text-neutral-500">
             <span class="font-medium text-neutral-600" x-text="window.t('status.active_models.waiting') + ': ' + stats.active_models.total_waiting_requests"></span>
         </span>
-        <span class="ml-auto text-xs text-neutral-500 whitespace-nowrap"
-              x-text="window.t('status.active_models.avg_window') + ': ' + (avgGenTps > 0 ? avgGenTps.toFixed(1) + ' ' + window.t('status.active_models.avg_gen') : '—') + ' · ' + (avgPrefillTps > 0 ? avgPrefillTps.toFixed(0) + ' ' + window.t('status.active_models.avg_prefill') : '—')"></span>
+        <span class="ml-auto text-xs text-neutral-500 inline-flex flex-wrap items-center gap-1 tabular-nums">
+            {{ ui.static_hint(t('status.active_models.avg_window') + ':', t('status.active_models.avg_window_hint')) }}
+            <span x-text="(avgGenTps > 0 ? avgGenTps.toFixed(1) + ' ' + window.t('status.active_models.avg_gen') : '—') + ' · ' + (avgPrefillTps > 0 ? avgPrefillTps.toFixed(0) + ' ' + window.t('status.active_models.avg_prefill') : '—')"></span>
+        </span>
     </div>
 </div>

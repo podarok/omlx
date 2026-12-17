@@ -1,19 +1,25 @@
+{% import "components/ui.html" as ui %}
 <!-- Serving Stats Header -->
-<div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+<div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
     <div>
         <h2 class="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">{{ t('status.section_label') }}</h2>
-        <h3 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('status.heading') }}</h3>
+        <div class="flex items-center gap-2">
+            <h3 class="text-2xl font-bold tracking-tight text-neutral-900">{{ t('status.heading') }}</h3>
+            {{ ui.hint_icon(t('status.heading_hint'), t('status.heading')) }}
+        </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
         <!-- Scope toggle -->
         <div class="segmented segmented--sm">
             <button @click="statsScope = 'session'; showClearStatsConfirm = false; showClearAlltimeConfirm = false"
                     :class="statsScope === 'session' ? 'segmented__item--active' : ''"
+                    title="{{ t('status.scope_session_hint') }}"
                     class="segmented__item">
                 {{ t('status.scope_session') }}
             </button>
             <button @click="statsScope = 'alltime'; showClearStatsConfirm = false; showClearAlltimeConfirm = false"
                     :class="statsScope === 'alltime' ? 'segmented__item--active' : ''"
+                    title="{{ t('status.scope_alltime_hint') }}"
                     class="segmented__item">
                 {{ t('status.scope_alltime') }}
             </button>
@@ -42,7 +48,9 @@
         </div>
         <select x-model="selectedStatsModel"
                 @change="loadStats()"
-                class="px-3 py-1.5 text-xs font-medium border border-neutral-200 rounded-lg bg-white focus:ring-2 focus:ring-neutral-900 focus:border-neutral-900 transition-all">
+                aria-label="{{ t('status.filter_model_hint') }}"
+                title="{{ t('status.filter_model_hint') }}"
+                class="px-3 py-1.5 text-xs font-medium border border-neutral-200 rounded-lg bg-white focus:ring-2 focus:ring-neutral-900 focus:border-neutral-900 transition-all max-w-full">
             <option value="">{{ t('status.filter_all_models') }}</option>
             <template x-for="m in llmModels" :key="m.id">
                 <option :value="m.id" x-text="m.id"></option>
@@ -54,43 +62,115 @@
 <!-- Stat cards: label above a left-aligned figure. Tiles and order come from the dashboard layout. -->
 <div class="grid gap-4 sm:gap-6 mb-8" :class="servingStatGridClass">
     <template x-for="(tile, index) in servingStatTiles" :key="tile.id">
-        <div class="serving-stat-tile bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-1 min-w-0"
+        <div class="serving-stat-tile bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 flex flex-col justify-between gap-2 min-w-0"
              :class="servingStatTiles.length % 2 === 1 && index === servingStatTiles.length - 1 ? 'serving-stat-tile--wide' : ''">
-            <p class="text-xs font-semibold text-neutral-500" x-text="tile.label"></p>
+            <div class="text-xs font-semibold text-neutral-500 min-w-0">
+                {{ ui.hint_term('tile.label', 'tile.hint', 'tile.raw', 'text-xs font-semibold text-neutral-500 text-left') }}
+            </div>
             <p class="flex items-baseline gap-1">
-                <span class="text-2xl lg:text-[32px] leading-tight font-semibold tracking-tight text-neutral-900 tabular-nums" x-text="tile.value"></span>
+                <span class="text-2xl lg:text-[32px] leading-tight font-semibold tracking-tight tabular-nums"
+                      :class="tile.toneClass || 'text-neutral-900'"
+                      x-text="tile.value"></span>
                 <span x-show="tile.unit" class="text-sm text-neutral-500" x-text="tile.unit"></span>
             </p>
         </div>
     </template>
 </div>
 
-<!-- Speed Stats -->
+<!-- Speed Stats & CORTEX Live Organs -->
 <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-    <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
-        <div class="flex items-center gap-3">
-            <i data-lucide="gauge" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('status.speed.section_label') }}</span>
+    <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+        <div class="flex items-center gap-3 min-w-0">
+            <i data-lucide="gauge" class="w-4 h-4 text-neutral-500 shrink-0"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                {{ ui.static_hint(t('status.speed.section_label'), t('status.speed.section_hint')) }}
+            </span>
         </div>
     </div>
-    <div class="grid grid-cols-3 divide-x divide-neutral-100">
-        <div class="p-4 sm:p-6 flex flex-col justify-between">
-            <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.prompt_processing') }} <span class="text-neutral-400">{{ t('status.speed.prompt_processing_note') }}</span></p>
-            <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums" x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_prefill_tps.toFixed(1) + ' tok/s'"></p>
-        </div>
-        <div class="p-4 sm:p-6 flex flex-col justify-between">
-            <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.token_generation') }}</p>
-            <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums" x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_generation_tps.toFixed(1) + ' tok/s'"></p>
-        </div>
-        <!-- CORTEX organs in the engine (P74): fired share of the positions they saw; offline results on /admin/training -->
-        <div class="p-4 sm:p-6 flex flex-col justify-between"
-             x-data="{ live: null, async poll() { try { const r = await fetch('/admin/api/ec-training/organs-live', {credentials: 'same-origin'}); this.live = r.ok ? await r.json() : null; } catch (e) { this.live = null; } } }"
-             x-init="poll(); setInterval(() => poll(), 5000)">
-            <p class="text-xs text-neutral-500 mb-1">{{ t('status.speed.organs') }} <a href="/admin/training" class="text-neutral-400 hover:text-neutral-700">↗</a></p>
+    <div class="speed-grid">
+        <div class="p-4 sm:p-6 flex flex-col justify-between gap-2 min-w-0">
+            <div class="text-xs text-neutral-500 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                {{ ui.static_hint(t('status.speed.prompt_processing'), t('status.speed.prompt_processing_hint'), 'avg_prefill_tps', 'font-medium text-neutral-600') }}
+                <span class="text-neutral-400">{{ t('status.speed.prompt_processing_note') }}</span>
+            </div>
             <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums"
-               x-text="live && live.organs && live.organs.length ? live.organs.length + ' · ' + (live.positions_seen ? (100 * live.positions_fired / live.positions_seen).toFixed(2) + '%' : '—') : '—'"></p>
-            <p class="text-xs text-neutral-400 mt-1"
-               x-text="live && live.organs && live.organs.length ? live.organs.map(o => o.run + ' ' + o.mode).join(', ') + ' · ' + live.requests + ' req' : (live && live.note ? live.note : '')"></p>
+               x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_prefill_tps.toFixed(1) + ' tok/s'"></p>
+            <p class="text-caption text-neutral-400">{{ t('status.speed.prompt_processing_sub') }}</p>
+        </div>
+        <div class="p-4 sm:p-6 flex flex-col justify-between gap-2 min-w-0">
+            <div class="text-xs text-neutral-500">
+                {{ ui.static_hint(t('status.speed.token_generation'), t('status.speed.token_generation_hint'), 'avg_generation_tps', 'font-medium text-neutral-600') }}
+            </div>
+            <p class="text-xl sm:text-2xl font-bold tabular-nums"
+               :class="generationTpsClass((statsScope === 'alltime' ? alltimeStats : stats).avg_generation_tps)"
+               x-text="(statsScope === 'alltime' ? alltimeStats : stats).avg_generation_tps.toFixed(1) + ' tok/s'"></p>
+            <p class="text-caption text-neutral-400">{{ t('status.speed.token_generation_sub') }}</p>
+        </div>
+        <!-- CORTEX organs in the engine: fired share vs 2% gate, requests with fire, organ & mode -->
+        <div class="p-4 sm:p-6 flex flex-col justify-between gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2 text-xs text-neutral-500 min-w-0">
+                {{ ui.static_hint(t('status.speed.organs'), t('status.speed.organs_hint'), 'GET /admin/api/ec-training/organs-live', 'font-medium text-neutral-600 min-w-0') }}
+                <a href="/admin/training"
+                   title="{{ t('status.organs.training_link_hint') }}"
+                   class="text-xs font-medium text-neutral-500 hover:text-neutral-900 shrink-0 whitespace-nowrap inline-flex items-center gap-0.5">
+                    <span>{{ t('status.organs.training_link') }}</span>
+                    <span aria-hidden="true">↗</span>
+                </a>
+            </div>
+            <template x-if="organsLive && organsLive.organs && organsLive.organs.length">
+                <div class="space-y-2 min-w-0">
+                    <!-- Line 1: fire rate vs 2% gate -->
+                    <div>
+                        <button type="button"
+                                class="hint-term text-left"
+                                :title="window.t('status.organs.fire_gate_hint')"
+                                :aria-describedby="hint.el === $el && hint.open ? 'ui-hint-popover' : null"
+                                @mouseenter="showHint($el, window.t('status.organs.fire_gate_hint'), organPositionsRaw())"
+                                @mouseleave="hideHint($el)"
+                                @focus="showHint($el, window.t('status.organs.fire_gate_hint'), organPositionsRaw())"
+                                @blur="hideHint($el)"
+                                @click.stop="toggleHint($el, window.t('status.organs.fire_gate_hint'), organPositionsRaw())"
+                                @keydown.escape.stop="closeHint()">
+                            <span class="hint-term__label text-xl sm:text-2xl font-bold tabular-nums"
+                                  :class="organGateClass()"
+                                  x-text="organFireMainText()"></span>
+                            <svg class="hint-term__icon text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 16v-4"></path>
+                                <path d="M12 8h.01"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <!-- Line 2: requests with at least one fire -->
+                    <div class="text-xs text-neutral-600 tabular-nums">
+                        {{ ui.hint_term('organRequestsSummary()', "window.t('status.organs.requests_hint')", "window.t('status.organs.clear_reset_raw')", 'text-left') }}
+                    </div>
+                    <!-- Line 3: organ name + mode badge -->
+                    <div class="space-y-1.5 pt-1 border-t border-neutral-100">
+                        <template x-for="o in organsLive.organs" :key="o.run + ':' + o.mode">
+                            <div class="flex flex-col gap-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <span class="font-mono text-xs font-medium text-neutral-700 break-all" x-text="o.run"></span>
+                                    <span x-show="organsLive.organs.length > 1"
+                                          class="badge bg-neutral-100 text-neutral-500 border-neutral-200 tabular-nums"
+                                          x-text="organsLive.organs.length + ' ' + window.t('status.organs.loaded_count')"></span>
+                                </div>
+                                <div>
+                                    {{ ui.hint_badge('organModeText(o.mode)', 'organModeHint(o.mode)', 'organModeBadgeClass(o.mode)', "'mode=' + (o.mode || '') + (o.input ? ' · input=' + o.input : '')", 'hint-badge--wrap') }}
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+            <template x-if="!organsLive || !organsLive.organs || !organsLive.organs.length">
+                <div class="space-y-1">
+                    <p class="text-xl sm:text-2xl font-bold text-neutral-400 tabular-nums">—</p>
+                    <p class="text-xs text-neutral-400"
+                       x-text="organsLive ? window.t('status.organs.none_loaded') : window.t('status.organs.loading')"></p>
+                </div>
+            </template>
         </div>
     </div>
 </div>

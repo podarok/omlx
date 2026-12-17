@@ -1,3 +1,4 @@
+{% import "components/ui.html" as ui %}
                 <!-- Context tab -->
                 <div x-show="benchTab === 'context'" x-cloak>
                 <div class="animate-fade-in-up">
@@ -10,10 +11,12 @@
 
                     <!-- Configuration Card -->
                     <div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="settings-2" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('ctx_bench.config.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('ctx_bench.config.section_label'), t('ctx_bench.config.section_hint')) }}
+                                </span>
                             </div>
                         </div>
 
@@ -36,7 +39,9 @@
 
                             <!-- Target context window -->
                             <div>
-                                <label class="block text-sm font-medium text-neutral-700 mb-2">{{ t('ctx_bench.config.target') }}</label>
+                                <label class="block text-sm font-medium text-neutral-700 mb-2">
+                                    {{ ui.static_hint(t('ctx_bench.config.target'), t('ctx_bench.config.target_hint')) }}
+                                </label>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <template x-for="t in ctxBenchTargetOptions()" :key="t">
                                         <button
@@ -54,7 +59,9 @@
 
                             <!-- Prefill priority (mirrors the global setting) -->
                             <div>
-                                <label class="block text-sm font-medium text-neutral-700 mb-2">{{ t('settings.resource.prefill_priority.label') }}</label>
+                                <label class="block text-sm font-medium text-neutral-700 mb-2">
+                                    {{ ui.static_hint(t('settings.resource.prefill_priority.label'), t('ctx_bench.config.priority_hint')) }}
+                                </label>
                                 <div class="segmented segmented--sm w-fit">
                                     <button
                                         @click="saveCtxBenchPriority('context')"
@@ -132,40 +139,44 @@
 
                     <!-- Result Card -->
                     <div x-show="ctxBenchResult" x-cloak class="bg-white rounded-2xl border border-neutral-200 overflow-hidden mb-6">
-                        <div class="flex items-center justify-between px-6 py-4 bg-neutral-100 border-b border-neutral-200">
+                        <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
                             <div class="flex items-center gap-3">
                                 <i data-lucide="ruler" class="w-4 h-4 text-neutral-500"></i>
-                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">{{ t('ctx_bench.result.section_label') }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                                    {{ ui.static_hint(t('ctx_bench.result.section_label'), t('ctx_bench.result.section_hint')) }}
+                                </span>
                             </div>
                             <span class="text-xs text-neutral-500" x-text="ctxBenchResult?.model_id"></span>
                         </div>
-                        <div class="px-6 py-5">
+                        <div class="px-4 sm:px-6 py-5">
                             <div class="flex items-baseline gap-2 mb-4">
-                                <span class="text-3xl font-bold tracking-tight text-neutral-900"
+                                <span class="text-3xl font-bold tracking-tight text-neutral-900 tabular-nums"
                                       x-text="(ctxBenchResult?.applied_tokens ?? 0).toLocaleString()"></span>
-                                <span class="text-sm text-neutral-500">{{ t('ctx_bench.result.tokens_label') }}</span>
+                                <span class="text-sm text-neutral-500">
+                                    {{ ui.static_hint(t('ctx_bench.result.tokens_label'), t('ctx_bench.result.tokens_hint')) }}
+                                </span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
                                 <div class="flex justify-between gap-4">
-                                    <span class="text-neutral-500">{{ t('ctx_bench.result.measured') }}</span>
-                                    <span class="font-medium text-neutral-900" x-text="(ctxBenchResult?.measured_tokens ?? 0).toLocaleString()"></span>
+                                    <span class="text-neutral-500">{{ ui.static_hint(t('ctx_bench.result.measured'), t('ctx_bench.result.measured_hint')) }}</span>
+                                    <span class="font-medium text-neutral-900 tabular-nums" x-text="(ctxBenchResult?.measured_tokens ?? 0).toLocaleString()"></span>
                                 </div>
                                 <div class="flex justify-between gap-4">
-                                    <span class="text-neutral-500">{{ t('ctx_bench.result.verified') }}</span>
-                                    <span class="font-medium text-neutral-900" x-text="(ctxBenchResult?.verified_tokens ?? 0).toLocaleString()"></span>
+                                    <span class="text-neutral-500">{{ ui.static_hint(t('ctx_bench.result.verified'), t('ctx_bench.result.verified_hint')) }}</span>
+                                    <span class="font-medium text-neutral-900 tabular-nums" x-text="(ctxBenchResult?.verified_tokens ?? 0).toLocaleString()"></span>
                                 </div>
                                 <div class="flex justify-between gap-4">
-                                    <span class="text-neutral-500">{{ t('ctx_bench.result.prefill_tps') }}</span>
-                                    <span class="font-medium text-neutral-900"
+                                    <span class="text-neutral-500">{{ ui.static_hint(t('ctx_bench.result.prefill_tps'), t('ctx_bench.result.prefill_tps_hint')) }}</span>
+                                    <span class="font-medium text-neutral-900 tabular-nums"
                                           x-text="ctxBenchResult?.prefill_tps ? ctxBenchResult.prefill_tps.toLocaleString() + ' tok/s' : '—'"></span>
                                 </div>
                                 <div class="flex justify-between gap-4">
-                                    <span class="text-neutral-500">{{ t('ctx_bench.result.capped_by') }}</span>
+                                    <span class="text-neutral-500">{{ ui.static_hint(t('ctx_bench.result.capped_by'), t('ctx_bench.result.capped_by_hint')) }}</span>
                                     <span class="font-medium text-neutral-900" x-text="ctxBenchCappedByLabel()"></span>
                                 </div>
                                 <div class="flex justify-between gap-4">
-                                    <span class="text-neutral-500">{{ t('ctx_bench.result.duration') }}</span>
-                                    <span class="font-medium text-neutral-900" x-text="(ctxBenchResult?.duration_s ?? 0) + 's'"></span>
+                                    <span class="text-neutral-500">{{ ui.static_hint(t('ctx_bench.result.duration'), t('ctx_bench.result.duration_hint')) }}</span>
+                                    <span class="font-medium text-neutral-900 tabular-nums" x-text="(ctxBenchResult?.duration_s ?? 0) + 's'"></span>
                                 </div>
                             </div>
                             <div class="mt-4 pt-4 border-t border-neutral-100 text-xs text-neutral-500 space-y-1">
