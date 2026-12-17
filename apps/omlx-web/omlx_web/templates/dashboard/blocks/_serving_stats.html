@@ -90,7 +90,7 @@
             <p class="text-xl sm:text-2xl font-bold text-neutral-900 tabular-nums"
                x-text="live && live.organs && live.organs.length ? live.organs.length + ' · ' + (live.positions_seen ? (100 * live.positions_fired / live.positions_seen).toFixed(2) + '%' : '—') : '—'"></p>
             <p class="text-xs text-neutral-400 mt-1"
-               x-text="live && live.organs && live.organs.length ? live.organs.map(o => o.run).join(', ') : (live && live.note ? live.note : '')"></p>
+               x-text="live && live.organs && live.organs.length ? live.organs.map(o => o.run + ' ' + o.mode).join(', ') + ' · ' + live.requests + ' req' : (live && live.note ? live.note : '')"></p>
         </div>
     </div>
 </div>

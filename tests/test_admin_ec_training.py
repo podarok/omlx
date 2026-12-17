@@ -221,3 +221,13 @@ def test_organs_live_endpoint():
     app.include_router(ec_training.router)
     body = TestClient(app).get("/admin/api/ec-training/organs-live").json()
     assert body["organs"] == [] and body["note"]
+    splash = {"organs": {"positions_seen": 300, "positions_fired": 250, "requests": 2,
+                         "requests_with_fire": 1, "request_positions": 200, "request_positions_fired": 3,
+                         "loaded": [{"run": "w7-std-s0", "mode": "observe", "input": "standardized",
+                                     "positions_seen": 300, "positions_fired": 3}],
+                         "recent": [{"request": 5, "positions": 100, "fired": 3, "overlapped": False}]}}
+    live = ec_training.live_organs([{"model": "x"}, splash])
+    # shares come from real requests, not the warmup-inclusive totals
+    assert live["positions_seen"] == 200 and live["positions_fired"] == 3
+    assert live["organs"][0]["mode"] == "observe" and live["recent"][0]["fired"] == 3
+    assert ec_training.live_organs([{"organs": {"loaded": []}}])["note"]
