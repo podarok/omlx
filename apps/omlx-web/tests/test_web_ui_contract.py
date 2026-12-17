@@ -140,6 +140,14 @@ class TestProtectedPages:
             page = client.get("/admin/dashboard", headers=HTML).text
             assert '<html lang="ko">' in page
             assert "대시보드 - oMLX 관리자" in page
+            resp = client.post("/admin/api/global-settings", json={"ui_language": "uk"})
+            assert resp.status_code == 200, resp.text
+            page = client.get("/admin/dashboard", headers=HTML).text
+            assert '<html lang="uk">' in page
+            assert "Українська" in page
+            training_page = client.get("/admin/training", headers=HTML).text
+            assert '<html lang="uk">' in training_page
+            assert "CORTEX" in training_page
         finally:
             client.post("/admin/api/global-settings", json={"ui_language": "en"})
         page = client.get("/admin/dashboard", headers=HTML).text
