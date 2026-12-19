@@ -4616,8 +4616,8 @@
                 if (!live || !live.positions_seen) return null;
                 return Number(live.positions_fired || 0) / Number(live.positions_seen);
             },
-            organFirePctText() {
-                const rate = this.organFireRate();
+            organFirePctText(rateArg) {
+                const rate = rateArg === undefined ? this.organFireRate() : rateArg;
                 if (rate == null) return '—';
                 const pct = 100 * rate;
                 if (pct === 0) return '0%';
@@ -4648,6 +4648,20 @@
                 return Number(live.positions_fired || 0).toLocaleString()
                     + ' / ' + Number(live.positions_seen || 0).toLocaleString()
                     + ' · ' + window.t('status.organs.gate_raw');
+            },
+            // One organ of several: its own share (positions since load or Clear, warmup included) and requests.
+            organRowText(o) {
+                return window.t('status.organs.per_organ')
+                    .replace('{pct}', this.organFirePctText(o.fire_rate == null ? null : Number(o.fire_rate)))
+                    .replace('{fired}', Number(o.requests_with_fire || 0).toLocaleString());
+            },
+            organRowClass(o) {
+                if (o.fire_rate == null) return 'text-neutral-500';
+                return Number(o.fire_rate) > ORGAN_FIRE_GATE ? 'text-red-600' : 'text-green-700';
+            },
+            organRowRaw(o) {
+                return Number(o.positions_fired || 0).toLocaleString() + ' / '
+                    + Number(o.positions_seen || 0).toLocaleString() + ' · ' + window.t('status.organs.gate_raw');
             },
             organModeText(mode) {
                 if (mode === 'observe') return window.t('status.organs.mode_observe_badge');

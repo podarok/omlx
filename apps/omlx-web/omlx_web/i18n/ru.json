@@ -2988,6 +2988,8 @@
   "status.organs.requests_hint": "How many requests passed through the engine with this organ since load or Clear, and how many had at least one firing position. A high share is normal because each request has hundreds of positions. Clear resets these counters.",
   "status.organs.clear_reset_raw": "Clear resets counters",
   "status.organs.loaded_count": "loaded",
+  "status.organs.per_organ": "{pct} of positions · {fired} requests with its fire",
+  "status.organs.per_organ_hint": "This organ only: share of positions where it fired since load or Clear (engine warmup included), and how many requests had its fire. Green below the 2% gate, red above. With several organs the top number only says that one of them fired; this line says which.",
   "status.organs.mode_observe_badge": "Observe: counts where it would act, changes nothing",
   "status.organs.mode_apply_badge": "Apply: changes the model output",
   "status.organs.mode_observe_hint": "Observe mode logs and counts where the organ would fire, without altering any tokens sent back to clients.",

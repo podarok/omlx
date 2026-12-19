@@ -294,6 +294,13 @@ def _loaded_model_ids() -> list[str]:
 _ORGAN_TOTALS = {"positions_seen": "request_positions", "positions_fired": "request_positions_fired",
                  "requests": "requests", "requests_with_fire": "requests_with_fire"}
 _ORGAN_BASE: dict = {}
+# Per organ Splash counts positions since load (warmup included) and requests with a fire of that organ; with several
+# organs stacked these tell which one fires (the totals only say that one did).
+_ORGAN_EACH = ("positions_fired", "requests_with_fire")
+
+
+def _organ_key(x: dict) -> str:
+    return f"{x.get('run')}:{x.get('mode')}"
 
 
 def _engine_statuses() -> list[dict]:
@@ -315,7 +322,9 @@ def clear_organ_stats(statuses: list[dict] | None = None) -> None:
         o = status.get("organs")
         if isinstance(o, dict) and o.get("loaded"):
             _ORGAN_BASE.update({k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()},
-                               since=o.get("since_unix_ms"), at_ms=int(datetime.now().timestamp() * 1000))
+                               since=o.get("since_unix_ms"), at_ms=int(datetime.now().timestamp() * 1000),
+                               seen=o.get("positions_seen", 0),
+                               each={_organ_key(x): {k: x.get(k, 0) for k in _ORGAN_EACH} for x in o["loaded"]})
             return
 
 
@@ -334,10 +343,18 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
             raw = {k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()}
             base = _ORGAN_BASE if _ORGAN_BASE.get("since") == o.get("since_unix_ms") else {}
             cleared = base.get("at_ms", 0)
+            seen = max(0, o.get("positions_seen", 0) - base.get("seen", 0))
+            each = base.get("each", {})
+            rows = []
+            for x in o["loaded"]:
+                b = each.get(_organ_key(x), {})
+                fired = max(0, x.get("positions_fired", 0) - b.get("positions_fired", 0))
+                rows.append({"run": x.get("run"), "mode": x.get("mode"), "input": x.get("input"),
+                             "positions_seen": seen, "positions_fired": fired,
+                             "fire_rate": fired / seen if seen else None,
+                             "requests_with_fire": max(0, x.get("requests_with_fire", 0) - b.get("requests_with_fire", 0))})
             return {
-                "organs": [{"run": x.get("run"), "mode": x.get("mode"), "input": x.get("input"),
-                            "positions_seen": x.get("positions_seen", 0),
-                            "positions_fired": x.get("positions_fired", 0)} for x in o["loaded"]],
+                "organs": rows,
                 **{k: max(0, raw[k] - base.get(k, 0)) for k in raw},
                 "recent": [r for r in (o.get("recent") or [])
                            if not cleared or r.get("ended_unix_ms", 0) > cleared][-8:],

@@ -156,6 +156,10 @@
                                           class="badge bg-neutral-100 text-neutral-500 border-neutral-200 tabular-nums"
                                           x-text="organsLive.organs.length + ' ' + window.t('status.organs.loaded_count')"></span>
                                 </div>
+                                <!-- Several organs: each one's own fire share vs the gate and requests with its fire -->
+                                <div x-show="organsLive.organs.length > 1" class="text-xs tabular-nums" :class="organRowClass(o)">
+                                    {{ ui.hint_term('organRowText(o)', "window.t('status.organs.per_organ_hint')", 'organRowRaw(o)', 'text-left') }}
+                                </div>
                                 <div>
                                     {{ ui.hint_badge('organModeText(o.mode)', 'organModeHint(o.mode)', 'organModeBadgeClass(o.mode)', "'mode=' + (o.mode || '') + (o.input ? ' · input=' + o.input : '')", 'hint-badge--wrap') }}
                                 </div>
