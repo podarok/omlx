@@ -269,6 +269,33 @@ def test_organs_live_endpoint():
     ec_training._ORGAN_BASE.clear()
 
 
+def test_organs_live_stacked():
+    """Two organs in one engine: each row has its own fires, share and requests; Clear zeroes them per organ."""
+    ec_training._ORGAN_BASE.clear()
+    splash = {"organs": {"since_unix_ms": 1000, "positions_seen": 1000, "positions_fired": 30, "requests": 4,
+                         "requests_with_fire": 3, "request_positions": 900, "request_positions_fired": 25,
+                         "loaded": [{"run": "o1", "mode": "apply", "positions_seen": 1000, "positions_fired": 20,
+                                     "requests_with_fire": 3},
+                                    {"run": "o2", "mode": "apply", "positions_seen": 1000, "positions_fired": 10,
+                                     "requests_with_fire": 1}],
+                         "recent": []}}
+    rows = {r["run"]: r for r in ec_training.live_organs([splash])["organs"]}
+    assert rows["o1"]["positions_fired"] == 20 and rows["o1"]["fire_rate"] == 0.02
+    assert rows["o2"]["positions_fired"] == 10 and rows["o2"]["requests_with_fire"] == 1
+    ec_training.clear_organ_stats([splash])
+    rows = {r["run"]: r for r in ec_training.live_organs([splash])["organs"]}
+    assert rows["o1"]["positions_fired"] == 0 and rows["o1"]["fire_rate"] is None and rows["o2"]["requests_with_fire"] == 0
+    splash["organs"]["positions_seen"] = 1500
+    splash["organs"]["loaded"][1].update(positions_fired=15, requests_with_fire=2)
+    rows = {r["run"]: r for r in ec_training.live_organs([splash])["organs"]}
+    assert rows["o2"]["positions_fired"] == 5 and rows["o2"]["fire_rate"] == 0.01 and rows["o2"]["requests_with_fire"] == 1
+    assert rows["o1"]["positions_fired"] == 0 and rows["o1"]["positions_seen"] == 500
+    # a restarted engine ignores the old per-organ baseline
+    splash["organs"]["since_unix_ms"] = 2000
+    assert {r["run"]: r for r in ec_training.live_organs([splash])["organs"]}["o2"]["positions_fired"] == 15
+    ec_training._ORGAN_BASE.clear()
+
+
 class _Reply:
     status_code, is_success = 200, True
 
