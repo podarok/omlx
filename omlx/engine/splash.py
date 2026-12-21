@@ -958,6 +958,8 @@ def _weight_bytes(path: Path, splash_version: str | None = None) -> int:
 def _kv_bytes_per_token(text: dict, kv_format: str) -> int:
     layer_types = text.get("layer_types") or []
     layers = sum(1 for kind in layer_types if kind == "full_attention")
+    # Nemotron-H keeps KV for its attention blocks only, not Mamba or MoE.
+    layers += (text.get("layers_block_type") or []).count("attention")
     if text.get("model_type") == _INKLING2_TEXT_TYPE:
         layers = _INKLING2_FULL_ATTENTION_VISITS
     elif not layers:

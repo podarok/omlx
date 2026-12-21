@@ -603,6 +603,9 @@ class TestCompatibility:
         assert target.max_context == 262144
         assert splash_mod.splash_draft_to_download(model, None, []) is None
         assert not splash_mod.splash_has_vision(LIGHTNING_CONFIG)
+        # Only the 6 attention blocks of 52 keep KV.
+        kv = splash_mod._kv_bytes_per_token(LIGHTNING_CONFIG, "bf16")
+        assert kv == 6 * 2 * 2 * 128 * 2
 
         # Control: another hidden size is not this family.
         (model / "config.json").write_text(
