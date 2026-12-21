@@ -4,8 +4,8 @@
 Splash (https://github.com/incoai/splash) runs Qwen3.8-27B,
 Qwen3.6-35B-A3B, Qwen3.5-122B-A10B (Ornith-1.5-122B), Qwen3.8-Flash-Next,
 Flint, Inkling-2-Mini and Qwen4-35B-A3B on its own Metal engine with DFlash2
-speculative decoding, and from a source checkout also Gemma-4-26B-A4B without
-a draft.
+speculative decoding, and from a source checkout also Gemma-4-26B-A4B and
+Nemotron-3.5-Lightning-30B-A3B without a draft.
 It is a separate program, so this engine does not load weights in-process.
 ``start()`` stages the oMLX model folder as an entry of a private Hugging Face
 cache, launches ``splash serve --offline`` for it on a loopback port and
@@ -181,6 +181,8 @@ _INKLING2_FULL_ATTENTION_VISITS = 8
 _QWEN4_FAMILY = "Qwen4-35B-A3B"
 _QWEN4_CONTEXT = 1048576
 _GEMMA4_FAMILY = "Gemma-4-26B-A4B"
+_NEMOTRON_FAMILY = "Nemotron-3.5-Lightning-30B-A3B"
+_NEMOTRON_TYPE = "nemotron_h"
 # `splash --version` of a source checkout names no release; it counts as newer
 # than every release.
 SOURCE_CHECKOUT = "source checkout"
@@ -293,6 +295,19 @@ SPLASH_FAMILIES: dict[str, dict[str, Any]] = {
         "num_experts": 128,
         "top_k_experts": 8,
     },
+    # Nemotron-Labs Cascade-3 has the same shape with a 1,048,576 window.
+    _NEMOTRON_FAMILY: {
+        "model_type": _NEMOTRON_TYPE,
+        "max_position_embeddings": 262144,
+        "hidden_size": 2688,
+        "num_hidden_layers": 52,
+        "vocab_size": 131072,
+        "num_attention_heads": 32,
+        "num_key_value_heads": 2,
+        "head_dim": 128,
+        "n_routed_experts": 128,
+        "num_experts_per_tok": 6,
+    },
 }
 # The first Splash release that serves each family, where later than 1.3.0.
 _FAMILY_VERSIONS = {
@@ -302,6 +317,7 @@ _FAMILY_VERSIONS = {
     _INKLING2_FAMILY: (1, 7, 3),
     _QWEN4_FAMILY: (1, 7, 6),
     _GEMMA4_FAMILY: SOURCE_CHECKOUT_VERSION,
+    _NEMOTRON_FAMILY: SOURCE_CHECKOUT_VERSION,
 }
 # Families Splash loads from GGUFs only, not from MLX checkpoints.
 _GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next", "Flint"})
@@ -310,7 +326,7 @@ _GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next", "Flint"})
 _TEXT_ONLY_FAMILIES = frozenset({"Flint"})
 # Families without YaRN; a longer --max-context stops their startup.
 _NATIVE_CONTEXT_FAMILIES = frozenset(
-    {"Flint", _INKLING2_FAMILY, _QWEN4_FAMILY, _GEMMA4_FAMILY}
+    {"Flint", _INKLING2_FAMILY, _QWEN4_FAMILY, _GEMMA4_FAMILY, _NEMOTRON_FAMILY}
 )
 _PLE_STREAM_FAMILIES = frozenset({"Qwen3.8-Flash-Next", _QWEN4_FAMILY})
 _OQH_V2_FAMILIES = frozenset({_QWEN4_FAMILY})
@@ -331,6 +347,7 @@ SPLASH_DRAFT_REPOS = {
     _INKLING2_FAMILY: "incoai/Inkling-2-Mini-DFlash2",
     _QWEN4_FAMILY: "incoai/Qwen4-35B-A3B-DFlash2",
     _GEMMA4_FAMILY: None,
+    _NEMOTRON_FAMILY: None,
 }
 
 # Splash quantizes the BF16 DFlash2 draft to 4 bits when it loads it.
@@ -554,11 +571,14 @@ def _read_config(model_path: Path) -> dict | None:
 
 def _text_config(config: dict) -> dict | None:
     """The text model's configuration: ``text_config``, or the top level of a
-    flat Flint config.json."""
+    flat Flint or Nemotron-H config.json."""
     text = config.get("text_config")
     if isinstance(text, dict):
         return text
-    if config.get("model_type") == SPLASH_FAMILIES["Flint"]["model_type"]:
+    if config.get("model_type") in (
+        SPLASH_FAMILIES["Flint"]["model_type"],
+        _NEMOTRON_TYPE,
+    ):
         return config
     return None
 

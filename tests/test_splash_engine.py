@@ -111,6 +111,45 @@ GEMMA4_TEXT = {
     "layer_types": (["sliding_attention"] * 5 + ["full_attention"]) * 5,
     "mtp_num_hidden_layers": 4,
 }
+# The flat config.json of TensorFold/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-oQ4,
+# less the Mamba, MoE-routing and token-id fields.
+LIGHTNING_CONFIG = {
+    "architectures": ["NemotronHForCausalLM"],
+    "model_type": "nemotron_h",
+    "max_position_embeddings": 262144,
+    "hidden_size": 2688,
+    "num_hidden_layers": 52,
+    "vocab_size": 131072,
+    "num_attention_heads": 32,
+    "num_key_value_heads": 2,
+    "head_dim": 128,
+    "n_routed_experts": 128,
+    "n_shared_experts": 1,
+    "num_experts_per_tok": 6,
+    "num_nextn_predict_layers": 0,
+    "mtp_layers_block_type": ["attention", "moe"],
+    "layers_block_type": [
+        {"M": "mamba", "E": "moe", "*": "attention"}[kind]
+        for kind in "MEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEMEM*EMEMEMEME"
+    ],
+    # oQ4: 4-bit experts, other modules at 5, 6 or 8 bits.
+    "quantization": {
+        "group_size": 64,
+        "bits": 4,
+        "mode": "affine",
+        "backbone.embeddings": {"bits": 8, "group_size": 64, "mode": "affine"},
+        "backbone.layers.0.mixer.in_proj": {
+            "bits": 6,
+            "group_size": 64,
+            "mode": "affine",
+        },
+        "backbone.layers.5.mixer.k_proj": {
+            "bits": 5,
+            "group_size": 64,
+            "mode": "affine",
+        },
+    },
+}
 REPO_ID = splash_repo_id("Qwen3.8-27B-4bit")
 MLX_4BIT = {"mode": "affine", "bits": 4, "group_size": 64}
 GIB = 1024**3
@@ -538,6 +577,40 @@ class TestCompatibility:
             config.get("vision_config"), dict
         )
         assert splash_mod.splash_has_vision({**config, "vision_config": {}})
+
+    def test_nemotron_lightning_runs_without_a_draft_on_a_source_checkout_only(
+        self, tmp_path, launchers
+    ):
+        model = tmp_path / "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-oQ4"
+        model.mkdir()
+        (model / "config.json").write_text(json.dumps(LIGHTNING_CONFIG))
+        (model / "tokenizer.json").write_text("{}")
+        (model / "tokenizer_config.json").write_text("{}")
+        (model / "model.safetensors").write_bytes(b"0" * 1024)
+
+        launchers("splash", version="1.8.0")
+        assert resolve_splash_target(model, None, []) == (
+            None,
+            "no Splash release serves Nemotron-3.5-Lightning-30B-A3B, Splash 1.8.0 "
+            "included; set the Splash path to a source checkout that does",
+        )
+
+        launchers("splash", version="(source checkout)")
+        target, reason = resolve_splash_target(model, None, [])
+        assert reason == ""
+        assert target.family == "Nemotron-3.5-Lightning-30B-A3B"
+        assert target.draft_path is None
+        assert target.max_context == 262144
+        assert splash_mod.splash_draft_to_download(model, None, []) is None
+        assert not splash_mod.splash_has_vision(LIGHTNING_CONFIG)
+
+        # Control: another hidden size is not this family.
+        (model / "config.json").write_text(
+            json.dumps({**LIGHTNING_CONFIG, "hidden_size": 2560})
+        )
+        target, reason = resolve_splash_target(model, None, [])
+        assert target is None
+        assert reason.startswith("Splash serves ") and reason.endswith(" only")
 
     def test_inkling2_uses_its_loop_draft_on_splash_1_7_3(self, tmp_path, launchers):
         model = _write_model(tmp_path / "Inkling-2-Mini", INKLING2_TEXT)
