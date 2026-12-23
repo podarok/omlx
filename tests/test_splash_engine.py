@@ -3099,11 +3099,22 @@ class TestNativeResponseFormat:
             ("/v1/responses", {"input": "hi"}),
         ],
     )
-    def test_sampling_splash_lacks_is_rejected_before_streaming(
-        self, serve_engine, tmp_path, path, prompt, stream
+    def test_sampling_splash_lacks_is_dropped(
+        self, serve_engine, tmp_path, path, prompt, stream, monkeypatch, caplog
     ):
+        import omlx.server as server
+
         fields = _engine(tmp_path).unsupported_request_fields
         engine = MagicMock(unsupported_request_fields=fields)
+        seen = []
+        drop = server._drop_unsupported_fields
+
+        def spy(request, engine):
+            drop(request, engine)
+            seen.append({name: getattr(request, name, None) for name in fields})
+            raise HTTPException(status_code=418, detail="Past the check")
+
+        monkeypatch.setattr(server, "_drop_unsupported_fields", spy)
         used = {
             "logit_bias": {"5": -100},
             "no_repeat_ngram_size": 3,
@@ -3113,9 +3124,11 @@ class TestNativeResponseFormat:
         with serve_engine(engine) as client:
             for name, value in used.items():
                 body = {"model": "m", "stream": stream, **prompt, name: value}
+                caplog.clear()
                 response = client.post(path, json=body)
-                assert response.status_code == 400, name
-                assert response.json()["error"]["param"] == name
+                assert response.status_code == 418, name
+                assert not any(seen.pop().values()), name
+                assert f"Ignoring {name}" in caplog.text
 
     def test_neutral_values_of_sampling_splash_lacks_are_accepted(
         self, serve_engine, tmp_path

@@ -258,7 +258,7 @@ class BaseEngine(ABC):
 
     @property
     def unsupported_request_fields(self) -> tuple[str, ...]:
-        """Sampling fields the API rejects because the engine cannot apply them."""
+        """Sampling fields the API drops, with a warning, because the engine cannot apply them."""
         return ()
 
     @property

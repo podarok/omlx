@@ -2198,12 +2198,11 @@ def _no_repeat_ngram_kwargs(request) -> dict[str, int]:
     return {"no_repeat_ngram_size": size, "ngram_window": window}
 
 
-def _reject_unsupported_fields(request, engine: BaseEngine) -> None:
+def _drop_unsupported_fields(request, engine: BaseEngine) -> None:
     for name in engine.unsupported_request_fields:
         if getattr(request, name, None):
-            raise InvalidRequestError(
-                f"{name} is not supported for this model.", field=name
-            )
+            logger.warning("Ignoring %s: this model's engine cannot apply it", name)
+            setattr(request, name, None)
 
 
 _MAX_LOGIT_BIAS_ENTRIES = 300
@@ -4907,7 +4906,7 @@ async def create_completion(
         load_start = time.perf_counter()
         engine = await get_engine_for_model(request.model, lease=lease)
         model_load_duration = time.perf_counter() - load_start
-        _reject_unsupported_fields(request, engine)
+        _drop_unsupported_fields(request, engine)
         logit_bias_kwargs = _parse_logit_bias(request, engine)
         lease.limit_gpu_power(_resolve_gpu_power_limit(request, request.model))
         resolved_model = _serving_model_id(lease, request.model)
@@ -5438,7 +5437,7 @@ async def create_chat_completion(
             raise InvalidRequestError(
                 "logprobs is not supported for this model.", field="logprobs"
             )
-        _reject_unsupported_fields(request, engine)
+        _drop_unsupported_fields(request, engine)
         logit_bias_kwargs = _parse_logit_bias(request, engine)
         native_response_format = _native_response_format(
             engine, response_format, structured_outputs
@@ -9112,7 +9111,7 @@ async def create_response(
     try:
         engine = await get_engine_for_model(request.model, lease=lease)
         model_load_duration = time.perf_counter() - load_start
-        _reject_unsupported_fields(request, engine)
+        _drop_unsupported_fields(request, engine)
         lease.limit_gpu_power(_resolve_gpu_power_limit(request, request.model))
 
         resolved_model = _serving_model_id(lease, request.model)
