@@ -3142,5 +3142,16 @@
   "ctx_bench.result.verified_hint": "Найбільша довжина контексту, повністю підтверджена успішною генерацією.",
   "ctx_bench.result.prefill_tps_hint": "Швидкість обробки запиту (prefill), виміряна на підтвердженій довжині контексту.",
   "ctx_bench.result.capped_by_hint": "Що саме обмежило подальше збільшення контексту (ліміт пам'яті, межа моделі чи досягнута ціль).",
-  "ctx_bench.result.duration_hint": "Загальний час виконання тесту контексту."
+  "ctx_bench.result.duration_hint": "Загальний час виконання тесту контексту.",
+  "status.integrations.omp": "Oh My Pi",
+  "models.detail.weights_unchecked": "Ви зняли позначку з файлу ваг. Без нього модель може не працювати. Знімайте позначку лише з файлів, які їй точно не потрібні.",
+  "settings.integrations.splash.exact_cached_states": "Точні кешовані стани",
+  "settings.integrations.splash.exact_cached_states_hint": "Відновлювати кешовані розмови біт у біт, а не з 8-бітних кодів, які можуть змінити вибір між близькими токенами. Кожен кешований стан займає приблизно вчетверо більше пам'яті та місця на SSD, а запити, кешовані до перемикання, читаються заново. Потрібен Splash 1.7.0 або новіший; діє з наступного завантаження моделі.",
+  "cluster.accelerator.version_update_helper": "Потрібне оновлення помічника",
+  "modal.model_settings.additional_aliases": "Додаткові псевдоніми",
+  "modal.model_settings.additional_aliases_hint": "Додаткові назви, які клієнти можуть указувати в запитах API. Відкриті профілі використовують основний псевдонім.",
+  "modal.model_settings.add_alias": "Додати псевдонім",
+  "modal.model_settings.remove_alias": "Вилучити псевдонім",
+  "settings.models.table.aliased": "З псевдонімом",
+  "modal.model_settings.prefill_helper_update_required": "Потрібне оновлення помічника. Цей помічник має версію {version}; для повної швидкості цьому oMLX потрібна {needed}. Виконайте docker pull jundot/omlx-cuda-helper, видаліть контейнер omlx-helper і запустіть його знову тією самою командою docker run."
 }

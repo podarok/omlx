@@ -79,6 +79,7 @@ from ..patches.mlx_lm_mtp import drafter_target
 from ..patches.mlx_vlm_minimax_m3_compat import a8 as minimax_a8
 from ..patches.mlx_vlm_pixtral_torch_free import apply_pixtral_torch_free_patch
 from ..patches.muse_spark import model as muse_spark_model
+from ..patches.qwen35_deferred_realign import apply_qwen35_deferred_realign_patch
 from ..prefill_helper.adapters import adapter_for_model as stage_adapter_for
 from ..prefill_helper.manager import PrefillHelperManager
 from ..reasoning_effort import (
@@ -161,6 +162,7 @@ OCR_MODEL_TYPES = {
     "dots_ocr",
     "glm_ocr",
     "paddleocr_vl",
+    "nemotron_parse_v3_5",
 }
 
 # OCR model types and their default markdown conversion prompts.
@@ -175,6 +177,10 @@ OCR_MODEL_PROMPTS: Dict[str, str] = {
     "dots_ocr": "Convert this page to clean Markdown while preserving reading order.",
     "glm_ocr": "Text Recognition:",
     "paddleocr_vl": "OCR:",
+    "nemotron_parse_v3_5": (
+        "</s><s><predict_bbox><predict_classes><output_markdown>"
+        "<predict_text_in_pic>"
+    ),
 }
 # Unlimited-OCR-2 (DASH decoder) defaults to this prompt for any page count.
 UNLIMITED_OCR_2_PROMPT = "Multi page parsing."
@@ -239,6 +245,13 @@ OCR_MODEL_GENERATION_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "paddleocr_vl": {
         "temperature": 0.0,
         "max_tokens": 8192,
+    },
+    "nemotron_parse_v3_5": {
+        # mlx-lm: repetition_context_size 0 slices the whole token history.
+        "temperature": 0.0,
+        "repetition_penalty": 1.1,
+        "repetition_context_size": 0,
+        "max_tokens": 8744,
     },
 }
 
@@ -541,11 +554,6 @@ def _patch_video_processor_bug():
        ProcessorMixin which passes ``video_processor`` as a kwarg. HF's
        own ProcessorMixin.__init__ rejects unexpected kwargs, so it is
        patched to silently drop ``video_processor``.
-
-    mlx-vlm's Qwen3-Omni processor needs its video processor: the modality
-    entry is restored while that processor initializes, because
-    ProcessorMixin derives its attribute list from the mapping. Other
-    processors still drop it.
     """
     global _video_processor_patched
     if _video_processor_patched:
@@ -576,7 +584,10 @@ def _patch_video_processor_bug():
             if video is None and "video_processor" in params:
                 index = params.index("video_processor")
                 video = args[index] if index < len(args) else None
-            keeps_video = type(self).__name__ == "Qwen3OmniMoeProcessor"
+            keeps_video = type(self).__name__ in (
+                "Qwen3OmniMoeProcessor",
+                "EmbeddingGemma2Processor",
+            )
             if keeps_video and video is not None and video_entry is not None:
                 mapping["video_processor"] = video_entry
                 try:
@@ -1878,7 +1889,10 @@ def _literal_media_token_pattern(
             tokens.add(token)
     if not tokens:
         return None
-    return re.compile("|".join(map(re.escape, sorted(tokens, key=len, reverse=True))))
+    patterns = [re.escape(token) for token in sorted(tokens, key=len, reverse=True)]
+    if model_type == "locateanything":
+        patterns.append(r"<image-\d+>")
+    return re.compile("|".join(patterns))
 
 
 def _escape_literal_media_tokens(value: Any, pattern: re.Pattern[str]) -> Any:
@@ -2067,6 +2081,14 @@ class VLMBatchedEngine(BaseEngine):
     @property
     def is_ocr_model(self) -> bool:
         return (self.model_type or "") in OCR_MODEL_TYPES
+
+    def _repetition_context_size(self, kwargs: Dict[str, Any]) -> Optional[int]:
+        value = kwargs.get("repetition_context_size")
+        if value is not None:
+            return value
+        return OCR_MODEL_GENERATION_DEFAULTS.get(self.model_type or "", {}).get(
+            "repetition_context_size"
+        )
 
     @property
     def is_diffusion_model(self) -> bool:
@@ -3161,11 +3183,15 @@ class VLMBatchedEngine(BaseEngine):
         """Return the model a DFlash drafter binds to, ready for captures.
 
         Language models without speculative rollback (Muse Glimmer) gain
-        layer captures and rollback here, before the drafter binds.
+        layer captures and rollback here, before the drafter binds. Their
+        batch caches roll back per row, so several requests draft together.
         """
         language_model = self._vlm_model.language_model
         if not hasattr(language_model, "rollback_speculative_cache"):
             drafter_target.apply(language_model)
+        if getattr(language_model, "_omlx_drafter_target", False):
+            apply_qwen35_deferred_realign_patch()
+            language_model._omlx_drafter_single_row = False
         return self._vlm_model
 
     def set_dflash_drafter(self, drafter: Any) -> None:
@@ -3276,14 +3302,6 @@ class VLMBatchedEngine(BaseEngine):
             raise asyncio.CancelledError
 
     def _inject_tool_calling(self, tokenizer) -> None:
-        """Inject tool calling attributes into VLM tokenizer.
-
-        mlx-vlm's TokenizerWrapper lacks tool calling support (has_tool_calling,
-        tool_parser, etc). We prefer mlx_vlm.tools.parsers which is a superset of
-        mlx_lm's — it recognises additional markers such as Gemma4's <|tool_call>
-        and loads the correct per-model parser.  Falls back to mlx_lm if the
-        mlx_vlm.tools.parsers package is not present.
-        """
         chat_template = getattr(tokenizer, "chat_template", None)
         if not chat_template:
             return
@@ -3304,7 +3322,6 @@ class VLMBatchedEngine(BaseEngine):
             logger.info("VLM tool calling enabled: parser=minimax_m3")
             return
 
-        # Prefer mlx_vlm.tools.parsers (superset; knows about Gemma4 etc.)
         try:
             from mlx_vlm.tools.registry import (
                 _infer_tool_parser,
@@ -3317,7 +3334,11 @@ class VLMBatchedEngine(BaseEngine):
             if tool_parser_type is None:
                 return
             try:
-                tool_module = load_tool_module(tool_parser_type)
+                # mlx-vlm: its mistral parser cuts tool names at the last hyphen.
+                if tool_parser_type == "mistral":
+                    tool_module = importlib.import_module("mlx_lm.tool_parsers.mistral")
+                else:
+                    tool_module = load_tool_module(tool_parser_type)
             except ImportError:
                 logger.warning(f"VLM tool parser module not found: {tool_parser_type}")
                 return
@@ -4698,6 +4719,8 @@ class VLMBatchedEngine(BaseEngine):
                 "boi_token" if model_type == "gemma3" else "image_token",
                 None,
             )
+            if model_type == "locateanything":
+                image_token = "<image-1>"
             texts = [item for item in prompts if isinstance(item, str)]
             if (
                 num_images
@@ -5357,7 +5380,7 @@ class VLMBatchedEngine(BaseEngine):
             xtc_probability=kwargs.get("xtc_probability", 0.0),
             xtc_threshold=kwargs.get("xtc_threshold", 0.1),
             repetition_penalty=repetition_penalty,
-            repetition_context_size=kwargs.get("repetition_context_size"),
+            repetition_context_size=self._repetition_context_size(kwargs),
             no_repeat_ngram_size=kwargs.get("no_repeat_ngram_size", 0),
             ngram_window=kwargs.get("ngram_window", 0),
             presence_penalty=presence_penalty,
@@ -5396,7 +5419,7 @@ class VLMBatchedEngine(BaseEngine):
             **specprefill_kwargs,
         )
 
-        text = clean_special_tokens(output.output_text)
+        text = clean_special_tokens(output.output_text, self._tokenizer)
 
         return GenerationOutput(
             text=text,
@@ -5483,7 +5506,7 @@ class VLMBatchedEngine(BaseEngine):
             xtc_probability=kwargs.get("xtc_probability", 0.0),
             xtc_threshold=kwargs.get("xtc_threshold", 0.1),
             repetition_penalty=repetition_penalty,
-            repetition_context_size=kwargs.get("repetition_context_size"),
+            repetition_context_size=self._repetition_context_size(kwargs),
             no_repeat_ngram_size=kwargs.get("no_repeat_ngram_size", 0),
             ngram_window=kwargs.get("ngram_window", 0),
             presence_penalty=presence_penalty,
@@ -5529,7 +5552,7 @@ class VLMBatchedEngine(BaseEngine):
         finished_normally = False
         try:
             async for output in engine.stream_outputs(request_id):
-                text = clean_special_tokens(output.output_text)
+                text = clean_special_tokens(output.output_text, self._tokenizer)
 
                 if output.finished:
                     finished_normally = True
@@ -5582,6 +5605,7 @@ class VLMBatchedEngine(BaseEngine):
         repetition_penalty: float = 1.0,
         presence_penalty: float = 0.0,
         tools: list[dict] | None = None,
+        parser_tools: list[dict] | None = None,
         **kwargs,
     ) -> GenerationOutput:
         """Chat completion with vision support (non-streaming)."""
@@ -5660,7 +5684,7 @@ class VLMBatchedEngine(BaseEngine):
             vlm_image_hash=image_hash,
             vlm_cache_key_start=image_cache_key_start,
             vlm_cache_key_ranges=image_cache_key_ranges,
-            tools=tools,
+            tools=parser_tools or tools,
             **kwargs,
         )
 
@@ -5850,6 +5874,7 @@ class VLMBatchedEngine(BaseEngine):
         repetition_penalty: float = 1.0,
         presence_penalty: float = 0.0,
         tools: list[dict] | None = None,
+        parser_tools: list[dict] | None = None,
         **kwargs,
     ) -> AsyncIterator[GenerationOutput]:
         """Stream chat completion with vision support."""
@@ -5930,7 +5955,7 @@ class VLMBatchedEngine(BaseEngine):
             vlm_image_hash=image_hash,
             vlm_cache_key_start=image_cache_key_start,
             vlm_cache_key_ranges=image_cache_key_ranges,
-            tools=tools,
+            tools=parser_tools or tools,
             **kwargs,
         ):
             yield output
@@ -6463,7 +6488,8 @@ class VLMBatchedEngine(BaseEngine):
                         _parse_block(
                             "".join(block_text),
                             final=finish_reason is not None,
-                        )
+                        ),
+                        tokenizer,
                     )
                     full_text += new_text
                     completion_tokens = int(result_tokens or emitted_tokens)
