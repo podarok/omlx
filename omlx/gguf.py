@@ -743,13 +743,19 @@ def prepare_model_folder(model: GgufModel, root: Path) -> Path:
 
 
 def prune_model_folders(root: Path, keep: set[str]) -> None:
-    """Remove generated folders, by name, whose model is gone or changed."""
+    """Remove generated folders, by name, whose model is gone or changed.
+
+    Only folders generated here go; anything else put under ``root`` stays.
+    """
     try:
         entries = list(root.iterdir())
     except OSError:
         return
     for entry in entries:
-        if entry.is_dir() and entry.name not in keep:
+        generated = source_info(entry) is not None or (
+            entry.name.startswith(".") and entry.name.endswith(".partial")
+        )
+        if generated and entry.name not in keep:
             shutil.rmtree(entry, ignore_errors=True)
 
 

@@ -2707,6 +2707,25 @@ PROJECTOR_GGUF = {
 
 class TestGgufDiscovery:
 
+    def test_prune_leaves_folders_it_did_not_generate(self, tmp_path, write_gguf):
+        root = tmp_path / "gguf"
+        write_gguf(tmp_path / "models" / "Old.gguf", {"general.architecture": "a"})
+        generated = Path(discover_models(tmp_path / "models", root)["Old"].model_path)
+        partial = root / ".New-0123.partial"
+        partial.mkdir()
+        # A pack, and a checkpoint with its own config.json, a user put there.
+        pack = write_gguf(root / "pack" / "Big.gguf", {"general.architecture": "a"})
+        config = root / "checkpoint" / "config.json"
+        config.parent.mkdir()
+        config.write_text('{"model_type": "llama"}')
+
+        gguf.prune_model_folders(root, {generated.name})
+        assert generated.is_dir() and not partial.exists()
+        gguf.prune_model_folders(root, set())
+
+        assert not generated.exists()
+        assert pack.is_file() and config.is_file()
+
     def test_split_variant_with_separately_named_table(self, tmp_path, write_gguf):
         repo = tmp_path / "models" / "Vardaan97" / "Flash-Next-Splash-GGUF"
         prefix = "Qwen3.8-Flash-Next-UD-Q4_K_XL"
