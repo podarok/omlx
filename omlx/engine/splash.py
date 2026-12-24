@@ -191,7 +191,11 @@ _MUSE_FAMILY = "Muse-Glimmer-1.5-30B"
 _MUSE_CONTEXT = 1048576
 _MUSE_TEXT_TYPE = "muse_glimmer_text"
 _NANO_FAMILY = "NemoChonk-Nano-95B-A7B"
+_NANO_TYPE = "nemochonk"
 _NANO_CONTEXT = 1048576
+_NANO_DEFAULT_LANES = 4
+# The recurrent state and logits of each request after the first.
+_NANO_LANE_BYTES = 224 * 1024**2
 SPLASH_INSTALL_HINT = (
     "Splash is not installed: brew install incoai/tap/splash (M3 or later), "
     "or splash-m1 for M1/M2 Macs (https://github.com/paperniuk/splash/releases)"
@@ -300,7 +304,7 @@ SPLASH_FAMILIES: dict[str, dict[str, Any]] = {
     },
     # Mistral 5 Nano.
     _NANO_FAMILY: {
-        "model_type": "nemochonk",
+        "model_type": _NANO_TYPE,
         "max_position_embeddings": _NANO_CONTEXT,
         "hidden_size": 3072,
         "num_hidden_layers": 40,
@@ -977,6 +981,12 @@ def _weight_bytes(path: Path, splash_version: str | None = None) -> int:
 
 
 def _kv_bytes_per_token(text: dict, kv_format: str) -> int:
+    if text.get("model_type") == _NANO_TYPE:
+        # FP8 whatever kv_format says, one scale per 128 values, and the
+        # sparse index's key. Splash reserves the MTP layer's pages too.
+        width = text["num_key_value_heads"] * text["head_dim"]
+        layer = 2 * (width + width // 128) + text["indexer_key_length"] + 1
+        return (len(text["attention_layers"]) + 1) * layer
     layer_types = text.get("layer_types") or []
     layers = sum(1 for kind in layer_types if kind == "full_attention")
     if text.get("model_type") == _INKLING2_TEXT_TYPE:
@@ -998,6 +1008,7 @@ def splash_memory_estimate(
     max_context: int | None,
     kv_format: str,
     splash_version: str | None = None,
+    lanes: int | None = None,
 ) -> int:
     """Memory for Splash to hold ``max_context`` tokens of context.
 
@@ -1006,11 +1017,19 @@ def splash_memory_estimate(
     for image input. Splash's context limit is its whole KV pool, and
     concurrent requests that outgrow the pool wait for pages, so one window
     is enough. Splash spends a larger budget on its prefix cache.
+
+    NemoChonk Nano reserves the window of each of its ``lanes`` (the requests
+    Splash runs at once, None for its default) when it starts.
     """
     path = Path(model_path)
     text = _text_config(_read_config(path) or {}) or {}
     context = max_context or SPLASH_NATIVE_CONTEXT
     kv = _kv_bytes_per_token(text, kv_format) * context
+    if text.get("model_type") == _NANO_TYPE:
+        lanes = lanes or _NANO_DEFAULT_LANES
+        pool = min(lanes * context, _NANO_CONTEXT)
+        kv = _kv_bytes_per_token(text, kv_format) * pool
+        kv += (lanes - 1) * _NANO_LANE_BYTES
     draft = 0
     if draft_path is not None:
         draft = int(_safetensors_bytes(draft_path) * _DRAFT_LOAD_RATIO)

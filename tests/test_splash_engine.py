@@ -1003,6 +1003,26 @@ class TestGguf:
         ids = tokenizer.encode("1234[TOOL_CALLS]", add_special_tokens=False)
         assert tokenizer.convert_ids_to_tokens(ids) == ["1", "234", "[TOOL_CALLS]"]
 
+    def test_nemochonk_estimate_counts_every_lane(
+        self, tmp_path, monkeypatch, write_gguf
+    ):
+        source = _write_nemochonk(tmp_path / "models", monkeypatch, write_gguf)
+        models = discover_models(tmp_path / "models", tmp_path / "gguf")
+        folder = models[source.stem].model_path
+
+        def estimate(context, lanes=1, kv_format="int8"):
+            return splash_memory_estimate(folder, None, context, kv_format, lanes=lanes)
+
+        # 8 attention layers and the MTP layer: FP8 keys and values of 256
+        # with 2 scales each, a 128-byte index key and its scale.
+        assert estimate(2) - estimate(1) == 9 * (2 * 258 + 129) == 5805
+        assert estimate(2, kv_format="bf16") == estimate(2)
+        assert estimate(0x20000) == source.stat().st_size + 3 * GIB + 5805 * 0x20000
+        # Splash reserves the window of every lane, at most 1M tokens in all.
+        lane = 224 * 1024**2
+        assert estimate(0x20000, 2) - estimate(0x20000) == 5805 * 0x20000 + lane
+        assert estimate(1048576, 4) - estimate(1048576) == 3 * lane
+
     @pytest.mark.parametrize("layout", ["single", "split", "variant"])
     def test_flash_next_gguf_discovery_draft_and_engine(
         self, tmp_path, monkeypatch, launchers, write_gguf, global_settings, layout
