@@ -72,6 +72,8 @@ Unloading the model stops the Splash process. Splash runs in its own process gro
 
 The SSD cache size is a limit for each Splash model, not a shared total. Each Splash process enforces it on its own folder, and a model's folder stays after the model unloads. Three Splash models with a 100 GB limit can therefore hold up to 300 GB, in addition to oMLX's own SSD cache. Left empty, every Splash model may use the whole oMLX SSD cache size (with `auto`, about half the free disk space), so set a size when you use more than one Splash model. The dashboard's SSD cache Delete button clears these folders too.
 
+These settings apply to every Splash model. When Splash refuses one for the model it loads, oMLX starts it again without that option, or with the value Splash requires, and logs a warning that names the option. This needs oMLX's logs saved to disk.
+
 oMLX unloads idle models itself, so Splash starts with `--idle-release off`.
 
 ## Memory

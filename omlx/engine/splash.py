@@ -1471,18 +1471,47 @@ def _watchdog_command(command: list[str]) -> list[str]:
     return ["/bin/sh", "-c", script, "splash-watchdog", str(os.getpid()), *command]
 
 
+def _log_since(path: Path, offset: int) -> str:
+    try:
+        with open(path, "rb") as log:
+            log.seek(offset)
+            return log.read().decode(errors="replace")
+    except OSError:
+        return ""
+
+
+# How Splash names a serve option that the model it loads cannot follow
+# (server/server.py, _resident_options). It stops before it loads weights.
+_REFUSED_OPTION = re.compile(
+    r"This model (?:requires (?P<required>--[\w-]+) (?P<value>[\w.-]+)"
+    r"|does not support (?P<unsupported>--[\w-]+))"
+)
+_SSD_CACHE_OPTIONS = frozenset(
+    {"--max-cache-disk", "--persistent-cache", "--cache-dir"}
+)
+
+
+def _without_options(command: list[str], refused: dict[str, str | None]) -> list[str]:
+    kept = []
+    dropping = False
+    for argument in command:
+        if argument.startswith("--"):
+            dropping = argument in refused
+        if not dropping:
+            kept.append(argument)
+    for option, value in refused.items():
+        if value is not None:
+            kept += [option, value]
+    return kept
+
+
 def _failure_summary(path: Path, offset: int) -> str:
     """Why a Splash start failed, from what it logged since ``offset``.
 
     Splash prefixes its own failures with ``error:``; the launcher's setup
     output around them is noise here.
     """
-    try:
-        with open(path, "rb") as log:
-            log.seek(offset)
-            lines = log.read().decode(errors="replace").splitlines()
-    except OSError:
-        return ""
+    lines = _log_since(path, offset).splitlines()
     lines = [line.strip() for line in lines if line.strip()]
     errors = [line for line in lines if line.lower().startswith("error")]
     return "\n".join((errors or lines)[-LOG_TAIL_LINES:])
@@ -1534,6 +1563,8 @@ class SplashEngine(BaseEngine):
         self._repo_id = splash_repo_id(model_id)
         self._hub_dir = hub_dir
         self._options = options
+        # Options Splash refused for this model, with the value it requires.
+        self._refused_options: dict[str, str | None] = {}
         self._process: subprocess.Popen | None = None
         self._client: httpx.AsyncClient | None = None
         self._base_url = ""
@@ -1715,7 +1746,30 @@ class SplashEngine(BaseEngine):
         else:
             # Without the flag Splash keeps its own auto-sized SSD cache.
             command += ["--max-cache-disk", "0"]
-        return command
+        return _without_options(command, self._refused_options)
+
+    def _leave_out_refused_option(self) -> bool:
+        if self._log_path is None:
+            return False
+        refusal = _REFUSED_OPTION.search(_log_since(self._log_path, self._log_offset))
+        if refusal is None:
+            return False
+        option = refusal["required"] or refusal["unsupported"]
+        value = refusal["value"]
+        if option in _SSD_CACHE_OPTIONS:
+            if not self._options.cache_disk_bytes:
+                return False
+            self._options = replace(self._options, cache_disk_bytes=0)
+            instead = "without its SSD cache"
+        elif option in self._refused_options:
+            return False
+        else:
+            self._refused_options[option] = value
+            instead = f"with {option} {value}" if value else f"without {option}"
+        logger.warning(
+            "Splash refuses %s for %s; starting it %s", option, self._model_id, instead
+        )
+        return True
 
     async def start(self) -> None:
         # Request paths call start() on loaded engines to load lazy parts;
@@ -1727,6 +1781,14 @@ class SplashEngine(BaseEngine):
             raise RuntimeError(self.runtime_failed_reason)
         await asyncio.to_thread(self._load_tokenizer)
         await asyncio.to_thread(stage_model, self._path, self._repo_id, self._hub_dir)
+        while True:
+            try:
+                return await self._launch()
+            except RuntimeError:
+                if not self._leave_out_refused_option():
+                    raise
+
+    async def _launch(self) -> None:
         port = _free_port()
         self._base_url = f"http://127.0.0.1:{port}"
         self._client = httpx.AsyncClient(
