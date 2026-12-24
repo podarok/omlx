@@ -5,7 +5,8 @@ Splash (https://github.com/incoai/splash) runs Qwen3.8-27B,
 Qwen3.6-35B-A3B, Qwen3.5-122B-A10B (Ornith-1.5-122B), Qwen3.8-Flash-Next,
 Flint, Inkling-2-Mini, Qwen4-35B-A3B and Muse-Glimmer-1.5-30B on its own
 Metal engine with DFlash2 speculative decoding, and from a source checkout
-also Gemma-4-26B-A4B and Nemotron-3.5-Lightning-30B-A3B without a draft.
+also Gemma-4-26B-A4B, Nemotron-3.5-Lightning-30B-A3B and
+NemoChonk-Nano-95B-A7B without a draft.
 It is a separate program, so this engine does not load weights in-process.
 ``start()`` stages the oMLX model folder as an entry of a private Hugging Face
 cache, launches ``splash serve --offline`` for it on a loopback port and
@@ -193,6 +194,8 @@ SOURCE_CHECKOUT_VERSION = (9999, 0, 0)
 _MUSE_FAMILY = "Muse-Glimmer-1.5-30B"
 _MUSE_CONTEXT = 1048576
 _MUSE_TEXT_TYPE = "muse_glimmer_text"
+_NANO_FAMILY = "NemoChonk-Nano-95B-A7B"
+_NANO_CONTEXT = 1048576
 SPLASH_INSTALL_HINT = (
     "Splash is not installed: brew install incoai/tap/splash (M3 or later), "
     "or splash-m1 for M1/M2 Macs (https://github.com/paperniuk/splash/releases)"
@@ -324,6 +327,20 @@ SPLASH_FAMILIES: dict[str, dict[str, Any]] = {
         "num_key_value_heads": 2,
         "head_dim": 128,
     },
+    # Mistral 5 Nano. The id a client sees must not read "mistral": opencode
+    # then cuts tool call ids and adds assistant turns of its own.
+    _NANO_FAMILY: {
+        "model_type": "nemochonk",
+        "max_position_embeddings": _NANO_CONTEXT,
+        "hidden_size": 3072,
+        "num_hidden_layers": 40,
+        "vocab_size": 262144,
+        "num_attention_heads": 16,
+        "num_key_value_heads": 1,
+        "head_dim": 256,
+        "num_experts": 512,
+        "num_experts_per_tok": 10,
+    },
 }
 # The first Splash release that serves each family, where later than 1.3.0.
 _FAMILY_VERSIONS = {
@@ -335,10 +352,11 @@ _FAMILY_VERSIONS = {
     _GEMMA4_FAMILY: SOURCE_CHECKOUT_VERSION,
     _NEMOTRON_FAMILY: SOURCE_CHECKOUT_VERSION,
     _MUSE_FAMILY: (1, 9, 0),
+    _NANO_FAMILY: SOURCE_CHECKOUT_VERSION,
 }
 _MLX_FAMILY_VERSIONS = {"Flint": (1, 7, 1)}
 # Families Splash loads from GGUFs only, not from MLX checkpoints.
-_GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next"})
+_GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next", _NANO_FAMILY})
 # Gemma 4 has a vision tower in Splash from ec/gemma4-vision on; an older
 # checkout needs it back here, or it refuses the vision config at start.
 _TEXT_ONLY_FAMILIES = frozenset({"Flint"})
@@ -351,6 +369,7 @@ _NATIVE_CONTEXT_FAMILIES = frozenset(
         _MUSE_FAMILY,
         _GEMMA4_FAMILY,
         _NEMOTRON_FAMILY,
+        _NANO_FAMILY,
     }
 )
 _OWN_VISION_FAMILIES = frozenset({_INKLING2_FAMILY, _MUSE_FAMILY})
@@ -375,6 +394,7 @@ SPLASH_DRAFT_REPOS = {
     _GEMMA4_FAMILY: None,
     _NEMOTRON_FAMILY: None,
     _MUSE_FAMILY: "meta-models/Muse-Glimmer-1.5-30B-assistant",
+    _NANO_FAMILY: None,
 }
 
 # Splash quantizes the BF16 DFlash2 draft to 4 bits when it loads it.
@@ -801,6 +821,8 @@ class SplashTarget:
             return _QWEN4_CONTEXT
         if self.family == _MUSE_FAMILY:
             return _MUSE_CONTEXT
+        if self.family == _NANO_FAMILY:
+            return _NANO_CONTEXT
         return SPLASH_NATIVE_CONTEXT
 
     @property
