@@ -839,6 +839,16 @@ class SplashTarget:
             return self.native_context
         return SPLASH_YARN_CONTEXT
 
+    @property
+    def fits_context(self) -> bool:
+        """Whether Splash, started without ``--max-context``, picks a context
+        its memory budget holds.
+
+        NemoChonk Nano takes its whole native window then. It never needs the
+        limit dropped: experts that do not fit beside the context stream.
+        """
+        return self.family != _NANO_FAMILY
+
     def kv_format_for(self, requested: str) -> str:
         """``requested`` when Splash starts this model with it, else ``int8``.
 

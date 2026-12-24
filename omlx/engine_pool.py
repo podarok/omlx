@@ -2615,14 +2615,23 @@ class EnginePool:
         requested_context = getattr(model_settings, "max_context_window", None)
         if requested_context:
             requested_context = min(requested_context, target.max_context)
+        elif not target.fits_context:
+            requested_context = self._splash_sizing_context(
+                entry, model_settings, target
+            )
         budget = self._splash_memory_budget(entry, model_settings, target)
         kv_format = target.kv_format_for(integrations.splash_kv_format)
-        if requested_context and budget < splash_memory_estimate(
-            entry.model_path,
-            target.draft_path,
-            requested_context,
-            kv_format,
-            target.binary.version,
+        if (
+            requested_context
+            and target.fits_context
+            and budget
+            < splash_memory_estimate(
+                entry.model_path,
+                target.draft_path,
+                requested_context,
+                kv_format,
+                target.binary.version,
+            )
         ):
             # The budget cannot hold the explicit limit (the room under the
             # memory limit shrank, or splash_max_memory_gb is small), and
