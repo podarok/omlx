@@ -53,6 +53,7 @@ from ..engine.splash import (
     SplashEngine,
     find_splash_binary,
     inspect_splash_binary,
+    splash_mtp_file,
 )
 from ..engine.splash import (
     scan_ssd_cache as scan_splash_ssd_cache,
@@ -1392,6 +1393,9 @@ def _mtp_compat_for_model(
         _is_mtp_compatible,
     )
 
+    # The one MTP head an external engine takes from oMLX.
+    if splash_mtp_file(model_info.get("model_path") or ""):
+        return True, ""
     if external_engine:
         return False, _MTP_EXTERNAL_ENGINE_REASON
 

@@ -2363,6 +2363,7 @@ class EnginePool:
             entry.model_path,
             get_global_settings().integrations.splash_path,
             self._splash_draft_candidates(model_settings),
+            mtp=bool(getattr(model_settings, "mtp_enabled", False)),
         )
 
     def splash_draft_to_download(

@@ -2540,6 +2540,38 @@ class TestEnginePool:
         assert engine._options.max_memory_bytes == 4 * GIB
         assert engine._options.max_context is None
 
+    def test_nemochonk_drafts_with_its_mtp_file_when_mtp_is_on(
+        self, tmp_path, monkeypatch, launchers, global_settings, write_gguf
+    ):
+        launchers("splash", version="(source checkout)")
+        pool, entry = _nemochonk_pool(tmp_path, monkeypatch, write_gguf)
+        mtp = tmp_path / "models" / "mtp-NemoChonk-Nano-Q8_0.gguf"
+        info = {"id": entry.model_id, "model_path": entry.model_path}
+        assert admin_routes._mtp_compat_for_model(info, "splash") == (True, "")
+
+        def staged(settings):
+            engine = pool._external_engine_for(entry, settings, "batched")
+            assert "--draft-model" not in engine._serve_command(1)
+            snapshot = stage_model(
+                engine._path, engine._repo_id, tmp_path / "hub", engine._target.mtp_file
+            )
+            files = {path.name for path in snapshot.glob("*.gguf")}
+            return files, engine._options.max_memory_bytes
+
+        model = "NemoChonk-Nano-UD-IQ2_XXS.gguf"
+        files, plain = staged(ModelSettings())
+        assert files == {model}
+        files, drafted = staged(ModelSettings(mtp_enabled=True))
+        assert files == {model, mtp.name}
+        # Its copy of the embedding, 8 x 8 F32 values, is not loaded.
+        assert drafted - plain == mtp.stat().st_size - 256
+
+        # MTP that cannot run is an error, not a silent start without it.
+        mtp.unlink()
+        with pytest.raises(ModelLoadingError, match=r"no mtp-\*\.gguf lies beside"):
+            pool._external_engine_for(entry, ModelSettings(mtp_enabled=True), "batched")
+        assert admin_routes._mtp_compat_for_model(info, "splash")[0] is False
+
     def test_nemochonk_always_gets_its_context_limit(
         self, tmp_path, monkeypatch, launchers, global_settings, write_gguf
     ):

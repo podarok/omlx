@@ -764,11 +764,17 @@ def find_splash_draft(text_config: dict, candidates: Iterable[str]) -> Path | No
 @dataclass(frozen=True)
 class SplashTarget:
     """What a model needs to run on Splash: a launcher and a draft, None for
-    a family that runs without one."""
+    a model that runs without one. The draft is a DFlash2 folder, or the MTP
+    file (splash_mtp_file) that Splash reads beside the model."""
 
     binary: SplashBinary
     family: str
     draft_path: Path | None
+
+    @property
+    def mtp_file(self) -> Path | None:
+        draft = self.draft_path
+        return draft if draft is not None and draft.suffix == ".gguf" else None
 
     @property
     def native_context(self) -> int:
@@ -875,15 +881,27 @@ def _check_model(
     return binary, family, text
 
 
+def splash_mtp_file(model_path: str | Path) -> Path | None:
+    """The MTP layer Splash drafts with, published as ``mtp-*.gguf`` beside a
+    NemoChonk Nano GGUF, or None."""
+    config = _read_config(Path(model_path)) or {}
+    source = _gguf_source(config)
+    if source is None or splash_family(config) != _NANO_FAMILY:
+        return None
+    return min(Path(source["directory"]).glob("mtp-*.gguf"), default=None)
+
+
 def resolve_splash_target(
     model_path: str | Path,
     configured_binary: str | None,
     draft_candidates: Iterable[str],
+    mtp: bool = False,
 ) -> tuple[SplashTarget | None, str]:
     """Check whether Splash can serve ``model_path``.
 
     ``draft_candidates`` are the paths of the speculative-decoding helper
-    models oMLX discovered, the configured DFlash draft first.
+    models oMLX discovered, the configured DFlash draft first. ``mtp`` asks
+    for the MTP file of a family that has one (splash_mtp_file).
 
     Returns:
         (target, reason). ``target`` is None and ``reason`` says why when
@@ -893,6 +911,11 @@ def resolve_splash_target(
     if isinstance(checked, str):
         return None, checked
     binary, family, text = checked
+    if mtp and family == _NANO_FAMILY:
+        mtp_file = splash_mtp_file(model_path)
+        if mtp_file is None:
+            return None, "MTP is on, but no mtp-*.gguf lies beside the model's GGUF"
+        return SplashTarget(binary, family, mtp_file), ""
     if SPLASH_DRAFT_REPOS[family] is None:
         return SplashTarget(binary, family, None), ""
     draft = find_splash_draft(text, draft_candidates)
@@ -1041,7 +1064,13 @@ def splash_memory_estimate(
         kv = _kv_bytes_per_token(text, kv_format) * pool
         kv += (lanes - 1) * _NANO_LANE_BYTES
     draft = 0
-    if draft_path is not None:
+    if draft_path is not None and draft_path.suffix == ".gguf":
+        # An MTP file repeats the model's embedding and head, which Splash skips.
+        draft = draft_path.stat().st_size - sum(
+            tensor_bytes(draft_path, name)
+            for name in ("token_embd.weight", "output.weight")
+        )
+    elif draft_path is not None:
         draft = int(_safetensors_bytes(draft_path) * _DRAFT_LOAD_RATIO)
     return _weight_bytes(path, splash_version) + draft + _RUNTIME_RESERVE_BYTES + kv
 
@@ -1133,7 +1162,9 @@ def _snapshot_revision(
     return digest.hexdigest()
 
 
-def stage_model(model_path: Path, repo_id: str, hub_dir: Path) -> Path:
+def stage_model(
+    model_path: Path, repo_id: str, hub_dir: Path, mtp_file: Path | None = None
+) -> Path:
     """Present ``model_path`` to Splash as a cached snapshot of ``repo_id``.
 
     Builds ``<hub_dir>/models--<owner>--<repo>/snapshots/<rev>`` from
@@ -1147,6 +1178,9 @@ def stage_model(model_path: Path, repo_id: str, hub_dir: Path) -> Path:
     """
     files = _model_files(model_path)
     additions = _snapshot_additions(model_path)
+    if mtp_file is not None:
+        # Splash looks for it beside the model.
+        additions[mtp_file.name] = mtp_file
     revision = _snapshot_revision(model_path, files, additions)
     repo_dir = hub_dir / ("models--" + repo_id.replace("/", "--"))
     snapshots = repo_dir / "snapshots"
@@ -1686,7 +1720,7 @@ class SplashEngine(BaseEngine):
             model,
             "--offline",
         ]
-        if self._target.draft_path is not None:
+        if self._target.draft_path is not None and self._target.mtp_file is None:
             command += ["--draft-model", str(self._target.draft_path.resolve())]
         command += [
             "--host",
@@ -1780,7 +1814,13 @@ class SplashEngine(BaseEngine):
                 return
             raise RuntimeError(self.runtime_failed_reason)
         await asyncio.to_thread(self._load_tokenizer)
-        await asyncio.to_thread(stage_model, self._path, self._repo_id, self._hub_dir)
+        await asyncio.to_thread(
+            stage_model,
+            self._path,
+            self._repo_id,
+            self._hub_dir,
+            self._target.mtp_file,
+        )
         while True:
             try:
                 return await self._launch()

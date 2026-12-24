@@ -96,4 +96,4 @@ The admin benchmark runs on Splash models through Splash's chat API, with thinki
 
 - Text completions send the prompt as raw text, without the chat template. Nothing splits reasoning out of the reply, so the thinking budget does not apply to them.
 - Image input works for checkpoints with a vision tower (`vision_config` in `config.json`): oMLX passes image parts through to Splash, in chat completions, the Responses API and the Anthropic Messages API. Flint and checkpoints without a vision tower start with `--language-only`. Muse-Glimmer-1.5-30B on Splash 1.9.0 also takes inline MP4 or QuickTime `video_url` parts. Splash does not read audio input.
-- The other acceleration settings (MTP, DFlash, TurboQuant, ANE prefill, and so on) configure oMLX's MLX engines and do not apply while Splash serves the model.
+- The other acceleration settings (MTP, DFlash, TurboQuant, ANE prefill, and so on) configure oMLX's MLX engines and do not apply while Splash serves the model. The exception is MTP for a NemoChonk-Nano-95B-A7B GGUF with an `mtp-*.gguf` beside it: with MTP on, Splash drafts with that file.
