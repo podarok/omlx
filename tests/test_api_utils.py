@@ -752,6 +752,27 @@ class TestUsesNativeReasoningContent:
             preserve_thinking_default=True,
         )
 
+    def test_nemochonk_history_keeps_reasoning_as_a_field(self):
+        # The type discovery derives for its GGUF; the id must not matter.
+        native = uses_native_reasoning_content(
+            "NemoChonk-Nano-UD-IQ2_XXS", config_model_type="nemochonk"
+        )
+        call = {
+            "id": "0xabc",
+            "type": "function",
+            "function": {"name": "shell", "arguments": '{"command": "ls"}'},
+        }
+        for content, reasoning in (("", "plan"), ("<think>plan</think>", None)):
+            message = Message(
+                role="assistant",
+                content=content,
+                reasoning_content=reasoning,
+                tool_calls=[call],
+            )
+            (sent,) = extract_text_content([message], native_reasoning_content=native)
+            assert sent["reasoning_content"] == "plan"
+            assert "<think>" not in (sent["content"] or "")
+
     @pytest.mark.parametrize("model_type", ["muse_glimmer", "muse_spark"])
     def test_detects_muse_family(self, model_type):
         assert uses_native_reasoning_content(
