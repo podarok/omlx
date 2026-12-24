@@ -182,6 +182,10 @@ _INKLING2_LAYER_VISITS = 48
 _INKLING2_FULL_ATTENTION_VISITS = 8
 _QWEN4_FAMILY = "Qwen4-35B-A3B"
 _QWEN4_CONTEXT = 1048576
+# `splash --version` of a source checkout names no release; it counts as newer
+# than every release.
+SOURCE_CHECKOUT = "source checkout"
+SOURCE_CHECKOUT_VERSION = (9999, 0, 0)
 _MUSE_FAMILY = "Muse-Glimmer-1.5-30B"
 _MUSE_CONTEXT = 1048576
 _MUSE_TEXT_TYPE = "muse_glimmer_text"
@@ -318,8 +322,9 @@ _SHARD_INDEX = "model.safetensors.index.json"
 _PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json")
 # The one image normalization Splash runs ([-1, 1]), which both families use.
 _SPLASH_IMAGE_NORM = [0.5, 0.5, 0.5]
-# The DFlash2 draft Splash pairs with each family (its install/families.py).
-SPLASH_DRAFT_REPOS = {
+# The DFlash2 draft Splash pairs with each family (its install/families.py);
+# None for a family Splash runs without a draft.
+SPLASH_DRAFT_REPOS: dict[str, str | None] = {
     "Qwen3.8-27B": "incoai/Qwen3.8-27B-DFlash2",
     "Qwen3.6-35B-A3B": "incoai/Qwen3.6-35B-A3B-DFlash2",
     "Qwen3.8-Flash-Next": "incoai/Qwen3.8-Flash-Next-DFlash2",
@@ -413,6 +418,8 @@ class SplashBinary:
 
 
 def _version_tuple(version: str) -> tuple[int, int, int] | None:
+    if version == SOURCE_CHECKOUT:
+        return SOURCE_CHECKOUT_VERSION
     match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
     if match is None:
         return None
@@ -456,8 +463,11 @@ def _read_version(path: str) -> str | None:
     except (OSError, subprocess.SubprocessError) as e:
         logger.warning("Splash: %s --version failed: %s", path, e)
         return None
-    match = re.search(r"\d+\.\d+\.\d+\S*", result.stdout + result.stderr)
-    return match.group(0) if match else None
+    output = result.stdout + result.stderr
+    match = re.search(r"\d+\.\d+\.\d+\S*", output)
+    if match:
+        return match.group(0)
+    return SOURCE_CHECKOUT if SOURCE_CHECKOUT in output else None
 
 
 def _splash_version(path: Path) -> str | None:
@@ -731,11 +741,12 @@ def find_splash_draft(text_config: dict, candidates: Iterable[str]) -> Path | No
 
 @dataclass(frozen=True)
 class SplashTarget:
-    """What a model needs to run on Splash: a launcher and a draft."""
+    """What a model needs to run on Splash: a launcher and a draft, None for
+    a family that runs without one."""
 
     binary: SplashBinary
     family: str
-    draft_path: Path
+    draft_path: Path | None
 
     @property
     def native_context(self) -> int:
@@ -797,6 +808,11 @@ def _check_model(
     text = _text_config(config) or {}
     source = _gguf_source(config)
     minimum = _FAMILY_VERSIONS.get(family)
+    if minimum == SOURCE_CHECKOUT_VERSION and binary.version_tuple < minimum:
+        return (
+            f"no Splash release serves {family}, {binary.label} {binary.version} "
+            "included; set the Splash path to a source checkout that does"
+        )
     if minimum is not None and binary.version_tuple < minimum:
         return f"{family} needs Splash {_version_text(minimum)} or later"
     if family in _GGUF_ONLY_FAMILIES and source is None:
@@ -843,6 +859,8 @@ def resolve_splash_target(
     if isinstance(checked, str):
         return None, checked
     binary, family, text = checked
+    if SPLASH_DRAFT_REPOS[family] is None:
+        return SplashTarget(binary, family, None), ""
     draft = find_splash_draft(text, draft_candidates)
     if draft is None:
         return None, (
@@ -956,7 +974,7 @@ def _kv_bytes_per_token(text: dict, kv_format: str) -> int:
 
 def splash_memory_estimate(
     model_path: str | Path,
-    draft_path: Path,
+    draft_path: Path | None,
     max_context: int | None,
     kv_format: str,
     splash_version: str | None = None,
@@ -973,7 +991,9 @@ def splash_memory_estimate(
     text = _text_config(_read_config(path) or {}) or {}
     context = max_context or SPLASH_NATIVE_CONTEXT
     kv = _kv_bytes_per_token(text, kv_format) * context
-    draft = int(_safetensors_bytes(draft_path) * _DRAFT_LOAD_RATIO)
+    draft = 0
+    if draft_path is not None:
+        draft = int(_safetensors_bytes(draft_path) * _DRAFT_LOAD_RATIO)
     return _weight_bytes(path, splash_version) + draft + _RUNTIME_RESERVE_BYTES + kv
 
 
@@ -1585,8 +1605,10 @@ class SplashEngine(BaseEngine):
             "--model",
             model,
             "--offline",
-            "--draft-model",
-            str(self._target.draft_path.resolve()),
+        ]
+        if self._target.draft_path is not None:
+            command += ["--draft-model", str(self._target.draft_path.resolve())]
+        command += [
             "--host",
             "127.0.0.1",
             "--port",

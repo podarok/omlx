@@ -420,6 +420,15 @@ class TestBinary:
         assert find_splash_binary(None)[0].path == launcher
         assert len(calls) == 2
 
+    def test_source_checkout_counts_as_newer_than_every_release(self, launchers):
+        launchers("splash", version="(source checkout)")
+
+        binary, reason = find_splash_binary(None)
+
+        assert reason == ""
+        assert binary.version == "source checkout"
+        assert binary.accepts_max_concurrent_requests is True
+
     def test_unusable_binaries_explain_why(self, launchers, tmp_path):
         assert find_splash_binary(None) == (None, splash_mod.SPLASH_INSTALL_HINT)
 
@@ -466,6 +475,37 @@ class TestCompatibility:
         assert target.family == "Qwen4-35B-A3B"
         assert target.draft_path == draft
         assert target.max_context == target.native_context == 1048576
+
+    def test_family_without_a_draft_or_a_release(
+        self, tmp_path, monkeypatch, launchers
+    ):
+        family = "Qwen3.8-27B"
+        monkeypatch.setitem(splash_mod.SPLASH_DRAFT_REPOS, family, None)
+        monkeypatch.setitem(
+            splash_mod._FAMILY_VERSIONS, family, splash_mod.SOURCE_CHECKOUT_VERSION
+        )
+        model = _write_model(tmp_path / "model")
+
+        launchers("splash", version="1.9.0")
+        assert resolve_splash_target(model, None, []) == (
+            None,
+            "no Splash release serves Qwen3.8-27B, Splash 1.9.0 included; "
+            "set the Splash path to a source checkout that does",
+        )
+
+        launchers("splash", version="(source checkout)")
+        target, reason = resolve_splash_target(model, None, [])
+        assert reason == ""
+        assert target.draft_path is None
+        assert splash_mod.splash_draft_to_download(model, None, []) is None
+        with_draft = splash_memory_estimate(
+            model, _write_draft(tmp_path / "draft"), 1024, "int8"
+        )
+        assert splash_memory_estimate(model, None, 1024, "int8") == with_draft - 21
+
+        engine = _engine(tmp_path)
+        engine._target = target
+        assert "--draft-model" not in engine._serve_command(9000)
 
     def test_inkling2_uses_its_loop_draft_on_splash_1_7_3(self, tmp_path, launchers):
         model = _write_model(tmp_path / "Inkling-2-Mini", INKLING2_TEXT)
