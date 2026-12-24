@@ -6,7 +6,7 @@ generated folder under ``<base path>/gguf`` with a config.json derived from
 the file's header and links to the file and its vision projectors, so
 discovery, settings and the engines handle it like any other model folder.
 
-A GGUF of the qwen35, qwen4, flint, inkling2 or llama4 tokenizer profile also
+A GGUF of the qwen35, qwen4, flint, inkling2, llama4 or tekken-num3 profile also
 gets a tokenizer.json derived from its header, as Splash
 (https://github.com/incoai/splash, Apache-2.0) derives it in install/gguf.py.
 llama4 is taken only from Muse Glimmer GGUFs.
@@ -84,7 +84,7 @@ _HF_MODEL_TYPES = {
 CONFIG_FILE = "config.json"
 _CHAT_TEMPLATE_FILE = "chat_template.jinja"
 _GENERATION_CONFIG_FILE = "generation_config.json"
-_FOLDER_LAYOUT = 9
+_FOLDER_LAYOUT = 10
 
 # The qwen35 pre-tokenizer: Qwen2's letter class extended to combining
 # marks, then byte-level BPE.
@@ -111,12 +111,20 @@ _INKLING2_PATTERN = (
     r"(?i:'s|'t|'re|'ve|'m|'ll|'d)?"
     r"|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+"
 )
+# Mistral's Tekken v15 pattern: digit runs split into threes from the right.
+_TEKKEN_NUM3_PATTERN = (
+    r"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+"
+    r"|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*"
+    r"|\p{N}{1,3}(?=(?:\p{N}{3})*(?!\p{N}))|\p{N}{1,2}"
+    r"| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+"
+)
 _TOKENIZER_PROFILES: dict[str, tuple[tuple[str, ...], bool, bool]] = {
     "qwen35": ((_QWEN35_PATTERN,), True, False),
     "qwen4": ((_QWEN35_PATTERN,), False, True),
     "flint": (_FLINT_PATTERNS, False, False),
     "inkling2": ((_INKLING2_PATTERN,), False, True),
     "llama4": ((_INKLING2_PATTERN,), False, False),
+    "tekken-num3": ((_TEKKEN_NUM3_PATTERN,), False, True),
 }
 # GGUF token types: control tokens are special added tokens, user-defined
 # ones added tokens that are not special.
@@ -133,6 +141,7 @@ _LAYER_ARRAYS = frozenset(
         "inkling2_loop.attention.head_count",
         "inkling2_loop.attention.head_count_kv",
         "muse-glimmer.attention.sliding_window_pattern",
+        "nemochonk.attention.head_count_kv",
     }
 )
 
@@ -506,8 +515,9 @@ def derive_config(
     def head_count(name: str) -> int | None:
         value = metadata.get(f"{arch}.attention.{name}")
         if isinstance(value, list) and value:
-            first = _int(value[0])
-            return first if all(_int(count) == first for count in value) else None
+            # A layer without attention states 0 heads (NemoChonk).
+            counts = {_int(count) for count in value} - {0}
+            return counts.pop() if len(counts) == 1 else None
         return _int(value)
 
     sizes = {
@@ -544,6 +554,13 @@ def derive_config(
             "sliding_attention" if slides else "full_attention"
             for slides in pattern[:layers]
         ]
+    kv_heads = metadata.get(f"{arch}.attention.head_count_kv")
+    if isinstance(kv_heads, list) and 0 in kv_heads:
+        # Only these layers keep KV, each with a key of its sparse index.
+        text["attention_layers"] = [
+            index for index, heads in enumerate(kv_heads[:layers]) if heads
+        ]
+        text["indexer_key_length"] = field("attention.indexer.key_length") or 0
     text["model_type"] = f"{hf_type}_text" if hf_type else arch
     config: dict[str, Any] = {"model_type": hf_type or arch, "text_config": text}
     if projector is not None:

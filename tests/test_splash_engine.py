@@ -799,6 +799,46 @@ def _qwen38_gguf(vocab: list[str]) -> dict:
     }
 
 
+NANO_KV_LAYERS = (3, 7, 12, 17, 22, 27, 32, 36)
+
+
+def _write_nemochonk(folder: Path, monkeypatch, write_gguf) -> Path:
+    """A GGUF with the header fields of unsloth's NemoChonk Nano UD-IQ2_XXS
+    pack and a tiny vocabulary, with its drafter file beside it."""
+    vocab = sorted(pre_tokenizers.ByteLevel.alphabet())
+    vocab += ["123", "234", "[TOOL_CALLS]"]
+    family = splash_mod.SPLASH_FAMILIES["NemoChonk-Nano-95B-A7B"]
+    monkeypatch.setitem(family, "vocab_size", len(vocab))
+    fields = {
+        "block_count": 40,
+        "context_length": 1048576,
+        "embedding_length": 3072,
+        "attention.head_count": 16,
+        "attention.head_count_kv": [int(i in NANO_KV_LAYERS) for i in range(40)],
+        "attention.key_length": 256,
+        "attention.value_length": 256,
+        "attention.indexer.key_length": 128,
+        "expert_count": 512,
+        "expert_used_count": 10,
+    }
+    metadata = {
+        "general.architecture": "nemochonk",
+        **{f"nemochonk.{key}": value for key, value in fields.items()},
+        "tokenizer.ggml.model": "gpt2",
+        "tokenizer.ggml.pre": "tekken-num3",
+        "tokenizer.ggml.tokens": vocab,
+        "tokenizer.ggml.token_type": [3 if t.startswith("[T") else 1 for t in vocab],
+        "tokenizer.ggml.merges": [],
+        "tokenizer.chat_template": "{{ messages[0].content }}",
+    }
+    write_gguf(
+        folder / "mtp-NemoChonk-Nano-Q8_0.gguf",
+        {"general.architecture": "nemochonk"},
+        tensors=[("token_embd.weight", (8, 8)), ("blk.40.ffn_up.weight", (16, 8))],
+    )
+    return write_gguf(folder / "NemoChonk-Nano-UD-IQ2_XXS.gguf", metadata)
+
+
 class TestGguf:
 
     @pytest.mark.parametrize("projector", [False, True])
@@ -934,6 +974,34 @@ class TestGguf:
         tokenizer = AutoTokenizer.from_pretrained(folder)
         letter = vocab[0]
         assert tokenizer.encode(letter) == [0]
+
+    def test_nemochonk_gguf_discovers_and_resolves(
+        self, tmp_path, monkeypatch, launchers, write_gguf
+    ):
+        source = _write_nemochonk(tmp_path / "models", monkeypatch, write_gguf)
+        models = discover_models(tmp_path / "models", tmp_path / "gguf")
+        # Its drafter file is not a model.
+        assert set(models) == {source.stem}
+        model = models[source.stem]
+        assert model.config_model_type == "nemochonk"
+        assert model.model_context_length == 1048576
+
+        launchers("splash", version="1.9.0")
+        target, reason = resolve_splash_target(model.model_path, None, [])
+        assert target is None
+        assert reason.startswith("no Splash release serves NemoChonk-Nano-95B-A7B")
+
+        launchers("splash", version="(source checkout)")
+        target, reason = resolve_splash_target(model.model_path, None, [])
+        assert reason == ""
+        assert target.family == "NemoChonk-Nano-95B-A7B"
+        assert target.draft_path is None
+        assert target.max_context == target.native_context == 1048576
+
+        # Digit runs split into threes from the right, as Tekken v15 does.
+        tokenizer = AutoTokenizer.from_pretrained(model.model_path)
+        ids = tokenizer.encode("1234[TOOL_CALLS]", add_special_tokens=False)
+        assert tokenizer.convert_ids_to_tokens(ids) == ["1", "234", "[TOOL_CALLS]"]
 
     @pytest.mark.parametrize("layout", ["single", "split", "variant"])
     def test_flash_next_gguf_discovery_draft_and_engine(
