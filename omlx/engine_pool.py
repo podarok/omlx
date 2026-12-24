@@ -2411,6 +2411,7 @@ class EnginePool:
                 context,
                 target.kv_format_for(settings.splash_kv_format),
                 target.binary.version,
+                lanes=settings.splash_max_concurrent_requests,
             )
 
         context = self._splash_sizing_context(entry, model_settings, target)
