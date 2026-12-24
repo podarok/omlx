@@ -57,7 +57,7 @@ Unloading the model stops the Splash process. Splash runs in its own process gro
 
 | oMLX | Splash |
 | --- | --- |
-| Model's max context window, when set | `--max-context`, at most 256K for Flint and for Qwen models before Splash 1.4.0, and up to 1,010,000 for Inkling-2-Mini and for Qwen models from Splash 1.4.0 on, and 1,048,576 for Qwen4-35B-A3B, Muse-Glimmer-1.5-30B and NemoChonk-Nano-95B-A7B. Qwen models use YaRN past 256K, which changes answers at every length. When the memory budget cannot hold it, Splash fits the context to the budget |
+| Model's max context window, when set | `--max-context`, at most 256K for Flint and for Qwen models before Splash 1.4.0, and up to 1,010,000 for Inkling-2-Mini and for Qwen models from Splash 1.4.0 on, and 1,048,576 for Qwen4-35B-A3B, Muse-Glimmer-1.5-30B and NemoChonk-Nano-95B-A7B. Qwen models use YaRN past 256K, which changes answers at every length. When the memory budget cannot hold it, Splash fits the context to the budget. NemoChonk-Nano-95B-A7B always gets the limit, and streams the experts that do not fit beside it |
 | Integrations → Memory limit (empty: enough for the model's context window) | `--max-memory`, never more than the oMLX memory limit leaves free |
 | Integrations → KV cache precision | `--kv-format` |
 | Integrations → Activation precision (Splash 1.6.1+) | `--activations`, `auto` included; `bf16` pins attention to bf16 on M5 and later |

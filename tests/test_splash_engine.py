@@ -2251,6 +2251,16 @@ def _pool(tmp_path, with_draft=True) -> tuple[EnginePool, EngineEntry]:
     return pool, entry
 
 
+def _nemochonk_pool(
+    tmp_path, monkeypatch, write_gguf
+) -> tuple[EnginePool, EngineEntry]:
+    source = _write_nemochonk(tmp_path / "models", monkeypatch, write_gguf)
+    pool = EnginePool()
+    pool._get_final_ceiling = lambda: 0
+    pool.discover_models(str(tmp_path / "models"))
+    return pool, pool._entries[source.stem]
+
+
 class TestEnginePool:
 
     async def test_cancelled_start_stops_splash_without_waiting_for_readiness(
@@ -2473,6 +2483,29 @@ class TestEnginePool:
         engine = pool._external_engine_for(entry, settings, "vlm")
         assert engine._options.max_memory_bytes == 4 * GIB
         assert engine._options.max_context is None
+
+    def test_nemochonk_always_gets_its_context_limit(
+        self, tmp_path, monkeypatch, launchers, global_settings, write_gguf
+    ):
+        launchers("splash", version="(source checkout)")
+        pool, entry = _nemochonk_pool(tmp_path, monkeypatch, write_gguf)
+        settings = ModelSettings(max_context_window=131072)
+        engine = pool._external_engine_for(entry, settings, "batched")
+        assert engine._options.max_context == 131072
+        wanted = engine._options.max_memory_bytes
+
+        # Splash streams the experts that a smaller budget cannot hold. Without
+        # the limit it would reserve its 1M window.
+        pool._get_final_ceiling = lambda: wanted - 1
+        engine = pool._external_engine_for(entry, settings, "batched")
+        assert engine._options.max_memory_bytes == wanted - 1
+        command = engine._serve_command(1)
+        assert command[command.index("--max-context") + 1] == "131072"
+
+        # Without a limit of the model's own, the server's goes out.
+        global_settings.sampling.max_context_window_policy = 65536
+        engine = pool._external_engine_for(entry, ModelSettings(), "batched")
+        assert engine._options.max_context == 65536
 
     def test_context_past_the_native_window_needs_room_and_yarn(
         self, tmp_path, launchers, global_settings, caplog
