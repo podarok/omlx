@@ -2367,8 +2367,14 @@ class SplashEngine(BaseEngine):
 
     def reserved_bytes(self) -> int:
         """The Metal budget Splash planned at start, which it may grow into."""
-        budget = ((self._status or {}).get("memory_plan") or {}).get("budget") or {}
-        return int(budget.get("hard_budget_bytes") or 0)
+        status = self._status or {}
+        budget = (status.get("memory_plan") or {}).get("budget") or {}
+        # A model Splash loads without a plan (NemoChonk Nano) reports the
+        # limit it holds its memory to.
+        governor = status.get("memory_governor") or {}
+        return int(
+            budget.get("hard_budget_bytes") or governor.get("limit_bytes") or 0
+        )
 
     def budget_for_context(self, context: int) -> int | None:
         """The budget that keeps ``context`` tokens of KV in memory, or None when

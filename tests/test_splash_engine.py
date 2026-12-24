@@ -3518,6 +3518,17 @@ class TestProcessMemory:
         assert engine.process_memory_bytes() == 5 * GIB
         assert engine.reserved_bytes() == 9 * GIB
 
+    def test_budget_of_a_model_without_a_memory_plan(self, tmp_path):
+        engine = _engine(tmp_path)
+        engine._status = {"memory_governor": {"limit_bytes": 23 * GIB}}
+        assert engine.reserved_bytes() == 23 * GIB
+        assert engine.get_stats()["memory_budget_bytes"] == 23 * GIB
+        # No plan to grow: the start already reserved the whole context.
+        assert engine.budget_for_context(131072) is None
+        # A plan counts first.
+        engine._status["memory_plan"] = {"budget": {"hard_budget_bytes": 7 * GIB}}
+        assert engine.reserved_bytes() == 7 * GIB
+
     def test_benchmark_endpoint_requires_a_running_engine(self, tmp_path):
         engine = _engine(tmp_path)
         with pytest.raises(RuntimeError, match="not started"):
