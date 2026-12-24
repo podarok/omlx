@@ -2274,6 +2274,65 @@ class TestLifecycle:
         assert "Installing" not in str(error.value)
         assert engine._process is None
 
+    async def test_start_leaves_out_the_options_splash_refuses(
+        self, tmp_path, lifecycle, caplog
+    ):
+        # Refuses as Splash's _resident_options does: one option a start.
+        script = tmp_path / "server.py"
+        script.write_text(
+            textwrap.dedent("""\
+                import sys
+                args = sys.argv[1:]
+                def refuse(reason):
+                    print("17:48:00 Error · This model " + reason, file=sys.stderr)
+                    sys.exit(1)
+                def value(flag, default):
+                    return args[args.index(flag) + 1] if flag in args else default
+                if value("--max-cache-disk", "0") != "0":
+                    refuse("requires --max-cache-disk 0")
+                if value("--activations", "bf16") != "bf16":
+                    refuse("requires --activations bf16")
+                if "--persistent-cache" in args:
+                    refuse("does not support --persistent-cache")
+                if "--sparse-kv-memory" in args:
+                    refuse("does not support --sparse-kv-memory")
+                """)
+            + FAKE_SERVER
+        )
+        engine = lifecycle(f'exec "{sys.executable}" "{script}" "$@"\n')
+        engine._target = SplashTarget(
+            SplashBinary(engine._target.binary.path, "1.9.0", True), "Qwen3.8-27B", None
+        )
+        engine._options = SplashOptions(
+            max_context=32768,
+            activations="auto",
+            cache_disk_bytes=10 * GIB,
+            cache_dir=tmp_path / "cache",
+            sparse_kv_memory_bytes=GIB,
+        )
+
+        await engine.start()
+        await engine.stop()
+
+        command = engine._serve_command(1)
+        assert command[command.index("--activations") + 1] == "bf16"
+        assert command[command.index("--max-cache-disk") + 1] == "0"
+        assert command[command.index("--max-context") + 1] == "32768"
+        assert not {"--persistent-cache", "--cache-dir", "--sparse-kv-memory"} & set(
+            command
+        )
+        assert engine.ssd_cache_dir is None
+        # Nothing is dropped without a word.
+        assert "starting it with --activations bf16" in caplog.text
+        assert "starting it without its SSD cache" in caplog.text
+        assert "starting it without --sparse-kv-memory" in caplog.text
+
+    async def test_an_option_refused_again_fails_the_start(self, tmp_path, lifecycle):
+        engine = lifecycle('echo "Error · This model requires --model x"; exit 1\n')
+        with pytest.raises(RuntimeError, match="requires --model x"):
+            await engine.start()
+        assert engine._process is None
+
     async def test_exit_during_start_without_a_log_dir_writes_no_log(
         self, tmp_path, lifecycle
     ):
