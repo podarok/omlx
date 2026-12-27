@@ -35,6 +35,7 @@ def keyboard_page():
         static=lambda path: f"/admin/static/{path}",
         locale_json=json.dumps(locale),
         current_lang="en",
+        custom_theme=lambda: None,
         version="test",
     )
     rendered = env.get_template("dashboard.html").render()
@@ -123,6 +124,36 @@ def test_dashboard_tab_keyboard_navigation(keyboard_page):
     page.keyboard.press("ArrowRight")
     expect(page.locator("#tab-cluster")).to_be_focused()
     expect(page.locator("#panel-cluster")).to_be_visible()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("viewport", [(1440, 1000), (390, 844)])
+def test_draft_module_in_the_organ_block(keyboard_page, viewport, tmp_path):
+    page, expect = keyboard_page
+    page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+    page.evaluate("""() => {
+        const data = Alpine.$data(document.querySelector('[x-data="dashboard()"]'));
+        data.mainTab = 'status';
+        // The block grid is not laid out without the dashboard's init().
+        const block = document.querySelector('[data-block="serving_stats"].dash-block');
+        block.classList.remove('dash-block-parked');
+        block.style.width = '100%';
+        data.organsLive = {
+            organs: [],
+            drafter: {
+                file: 'uk-r224.adapter', rank: 224, tokens: 1639,
+                corrected: {judged: 200, accepted: 108, rate: 0.54},
+                plain: {judged: 0, accepted: 0, rate: null},
+            },
+        };
+    }""")
+    expect(page.get_by_text("54.0% drafts right")).to_be_visible()
+    expect(page.get_by_text("no drafts yet")).to_be_visible()
+    expect(page.get_by_text("uk-r224.adapter")).to_be_visible()
+    expect(page.get_by_text("Draft module, rank 224: speed only")).to_be_visible()
+    expect(page.get_by_text("No organ loaded in the serving engine")).to_have_count(0)
+    page.get_by_text("uk-r224.adapter").scroll_into_view_if_needed()
+    page.screenshot(path=tmp_path / "draft-module.png")
 
 
 @pytest.mark.integration

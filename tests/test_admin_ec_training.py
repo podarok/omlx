@@ -296,6 +296,21 @@ def test_organs_live_stacked():
     ec_training._ORGAN_BASE.clear()
 
 
+def test_drafter_live():
+    """Splash's draft module: accepted shares behind its tokens and elsewhere; Clear zeroes, a new engine starts anew."""
+    assert ec_training.live_drafter([{"organs": {}}, {"draft_adapter": None}]) is None
+    a = {"file": "uk.adapter", "rank": 224, "tokens": 1639, "since_unix_ms": 1000,
+         "corrected": {"judged": 200, "accepted": 108}, "plain": {"judged": 0, "accepted": 0}}
+    live = ec_training.live_drafter([{"draft_adapter": a}])
+    assert live["corrected"] == {"judged": 200, "accepted": 108, "rate": 0.54} and live["plain"]["rate"] is None
+    assert (live["file"], live["rank"], live["tokens"]) == ("uk.adapter", 224, 1639)
+    ec_training.clear_organ_stats([{"draft_adapter": a}])
+    a = {**a, "corrected": {"judged": 210, "accepted": 114}}
+    assert ec_training.live_drafter([{"draft_adapter": a}])["corrected"] == {"judged": 10, "accepted": 6, "rate": 0.6}
+    assert ec_training.live_drafter([{"draft_adapter": {**a, "since_unix_ms": 2000}}])["corrected"]["judged"] == 210
+    ec_training._DRAFTER_BASE.clear()
+
+
 class _Reply:
     status_code, is_success = 200, True
 

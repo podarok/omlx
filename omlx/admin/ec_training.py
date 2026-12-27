@@ -315,10 +315,37 @@ def _engine_statuses() -> list[dict]:
     return out
 
 
+# Splash's --mtp-adapter: the "draft_adapter" key of its /status. It corrects the drafts alone, so it changes speed and
+# not answers, acts behind every token of its list, and has no fire gate.
+_DRAFTER_BASE: dict = {}
+
+
+def _draft_adapter(statuses: list[dict]) -> dict | None:
+    found = (s.get("draft_adapter") for s in statuses)
+    return next((a for a in found if isinstance(a, dict) and a.get("rank")), None)
+
+
+def live_drafter(statuses: list[dict]) -> dict | None:
+    """The draft module of the serving engine: the target's verdicts on its drafts and on the others, since Clear."""
+    a = _draft_adapter(statuses)
+    if a is None:
+        return None
+    base = _DRAFTER_BASE if _DRAFTER_BASE.get("since_unix_ms") == a.get("since_unix_ms") else {}
+    out = {"file": a.get("file"), "rank": a["rank"], "tokens": a.get("tokens")}
+    for kind in ("corrected", "plain"):
+        n = {k: max(0, a[kind][k] - base.get(kind, {}).get(k, 0)) for k in ("judged", "accepted")}
+        out[kind] = {**n, "rate": n["accepted"] / n["judged"] if n["judged"] else None}
+    return out
+
+
 def clear_organ_stats(statuses: list[dict] | None = None) -> None:
-    """Zero the dashboard's organ counters from now on (the dashboard's Clear)."""
+    """Zero the dashboard's organ and draft module counters from now on (the dashboard's Clear)."""
+    if statuses is None:
+        statuses = _engine_statuses()
+    _DRAFTER_BASE.clear()
+    _DRAFTER_BASE.update(_draft_adapter(statuses) or {})
     _ORGAN_BASE.clear()
-    for status in statuses if statuses is not None else _engine_statuses():
+    for status in statuses:
         o = status.get("organs")
         if isinstance(o, dict) and o.get("loaded"):
             _ORGAN_BASE.update({k: o.get(src, 0) for k, src in _ORGAN_TOTALS.items()},
@@ -365,8 +392,13 @@ def live_organs(statuses: list[dict] | None = None) -> dict:
 
 @router.get("/organs-live")
 async def organs_live() -> dict:
-    """Live organ stats for the dashboard's speed block."""
-    return await asyncio.to_thread(live_organs)
+    """Live organ and draft module stats for the dashboard's speed block."""
+
+    def read() -> dict:
+        statuses = _engine_statuses()
+        return {**live_organs(statuses), "drafter": live_drafter(statuses)}
+
+    return await asyncio.to_thread(read)
 
 
 # One ec_dump request may prefill a long prompt behind the loops' requests.

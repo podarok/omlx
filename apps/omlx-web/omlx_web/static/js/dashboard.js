@@ -4619,6 +4619,16 @@
                 if (v >= 45) return 'text-green-700';
                 return 'text-amber-700';
             },
+            // The draft module (Splash --mtp-adapter): accepted shares of the drafts it corrected and of the others.
+            drafterText(kind) {
+                const d = this.organsLive.drafter[kind];
+                if (d.rate == null) return window.t('status.drafter.none_yet');
+                return window.t('status.drafter.' + kind).replace('{pct}', (100 * d.rate).toFixed(1) + '%');
+            },
+            drafterRaw(kind) {
+                const d = this.organsLive.drafter[kind];
+                return Number(d.accepted).toLocaleString() + ' / ' + Number(d.judged).toLocaleString();
+            },
             organFireRate() {
                 const live = this.organsLive;
                 if (!live || !live.positions_seen) return null;

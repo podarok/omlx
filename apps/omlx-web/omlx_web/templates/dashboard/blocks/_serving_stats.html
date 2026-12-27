@@ -168,7 +168,24 @@
                     </div>
                 </div>
             </template>
-            <template x-if="!organsLive || !organsLive.organs || !organsLive.organs.length">
+            <!-- The draft module: it changes speed only, so it has no fire gate -->
+            <template x-if="organsLive && organsLive.drafter">
+                <div class="space-y-2 min-w-0">
+                    <div class="text-xl sm:text-2xl font-bold tabular-nums text-neutral-900">
+                        {{ ui.hint_term("drafterText('corrected')", "window.t('status.drafter.corrected_hint')", "drafterRaw('corrected')", 'text-left') }}
+                    </div>
+                    <div class="text-xs text-neutral-600 tabular-nums">
+                        {{ ui.hint_term("drafterText('plain')", "window.t('status.drafter.plain_hint')", "drafterRaw('plain')", 'text-left') }}
+                    </div>
+                    <div class="flex flex-col gap-1 pt-1 border-t border-neutral-100 min-w-0">
+                        <span class="font-mono text-xs font-medium text-neutral-700 break-all" x-text="organsLive.drafter.file"></span>
+                        <div>
+                            {{ ui.hint_badge("window.t('status.drafter.badge').replace('{rank}', organsLive.drafter.rank)", "window.t('status.drafter.badge_hint')", "'bg-blue-50 text-blue-700 border-blue-200'", "'rank=' + organsLive.drafter.rank + ' · tokens=' + organsLive.drafter.tokens", 'hint-badge--wrap') }}
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <template x-if="!organsLive || (!organsLive.drafter && (!organsLive.organs || !organsLive.organs.length))">
                 <div class="space-y-1">
                     <p class="text-xl sm:text-2xl font-bold text-neutral-400 tabular-nums">—</p>
                     <p class="text-xs text-neutral-400"
