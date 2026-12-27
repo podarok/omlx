@@ -54,11 +54,11 @@
         class="hint-term {{ extra_class }}"
         title="{{ hint_text }}"
         :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
-        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @mouseleave="hideHint($el)"
-        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @blur="hideHint($el)"
-        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @keydown.escape.stop="closeHint()">
     <span class="hint-term__label">{{ label_text }}</span>
     <svg class="hint-term__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -76,11 +76,11 @@
         title="{{ hint_text }}"
         aria-label="{{ aria_label or hint_text }}"
         :aria-describedby="hint.el === $el && hint.open ? '{{ popover_id }}' : null"
-        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @mouseenter="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @mouseleave="hideHint($el)"
-        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @focus="showHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @blur="hideHint($el)"
-        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson }})"
+        @click.stop="toggleHint($el, $el.getAttribute('title'), {{ raw_text | tojson | forceescape }})"
         @keydown.escape.stop="closeHint()">
     <svg class="hint-icon-btn__svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
