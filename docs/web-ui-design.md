@@ -81,6 +81,20 @@ Segmented items, menu rows, option cards and plain text links are not buttons fo
 
 Status labels use the `.badge` class from `dashboard.css`: a 10px pill with fixed padding and a 1px border. Set the tone with color utilities, usually `bg-<tone>-50 text-<tone>-700 border-<tone>-200`. The class has zero specificity, so those utilities always win. Do not set padding, size or radius on a badge.
 
+## Cards
+
+The blocks of the status page use the classes of `static/css/panel.css`:
+
+- `.panel` is the card and a size container: it lays itself out by its own width, wherever the grid puts it. Use its container queries, not window breakpoints.
+- `.panel__head` names the card and may hold one `.panel-state`: a mark and a word, never color alone. Give a state only where the data settles it.
+- One figure answers the card's question (`.panel__figure`), with a `.meter` when the value has a range. A `.meter__mark` shows a limit. Meters are neutral; warning and danger colors mean a limit is passed.
+- Everything else is a `.panel-row`, or a `.panel-item` when it has an action at its side.
+- An action that stops, unloads or deletes something asks first.
+- A card that rarely changes takes `ui.fold_button` and `panel--folded`: a phone shows its head and one figure until it is opened.
+- Numbers go through `uiNumber`, `formatSizeBytes`, `formatTokenCount` and `formatDurationShort`, which follow the UI language.
+
+Check a card at 390px and 1280px, in light and dark, with no data and with no connection.
+
 ## Corners
 
 | Element | Class |

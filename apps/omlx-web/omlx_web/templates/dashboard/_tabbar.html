@@ -1,0 +1,20 @@
+<!-- Phone: the pages one opens daily, and the rest behind "more" -->
+<div class="tabbar" role="navigation" aria-label="{{ t('navbar.tablist_label') }}">
+    <button type="button" @click="setMainTab('status'); mobileMenuOpen = false"
+            :class="mainTab === 'status' ? 'tabbar__here' : ''" :aria-current="mainTab === 'status' ? 'page' : null">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i>{{ t('navbar.tab.overview') }}
+    </button>
+    <button type="button" @click="setMainTab('models'); mobileMenuOpen = false"
+            :class="mainTab === 'models' ? 'tabbar__here' : ''" :aria-current="mainTab === 'models' ? 'page' : null">
+        <i data-lucide="hard-drive-download" aria-hidden="true"></i>{{ t('navbar.tab.models') }}
+    </button>
+    <a href="/admin/chat"><i data-lucide="message-circle" aria-hidden="true"></i>{{ t('navbar.tab.chat') }}</a>
+    <button type="button" @click="setMainTab('logs'); mobileMenuOpen = false"
+            :class="mainTab === 'logs' ? 'tabbar__here' : ''" :aria-current="mainTab === 'logs' ? 'page' : null">
+        <i data-lucide="scroll-text" aria-hidden="true"></i>{{ t('navbar.tab.logs') }}
+    </button>
+    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen ? 'true' : 'false'"
+            aria-label="{{ t('navbar.mobile_menu') }}" :class="mobileMenuOpen ? 'tabbar__here' : ''">
+        <i data-lucide="menu" aria-hidden="true"></i>{{ t('navbar.tab.more') }}
+    </button>
+</div>

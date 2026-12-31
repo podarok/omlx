@@ -1,12 +1,12 @@
 {% import "components/ui.html" as ui %}
-<section x-data="usageHistory()" aria-labelledby="usage-heading">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div class="flex items-center gap-2 min-w-0">
-            <h3 id="usage-heading" class="text-xl font-bold">{{ t('usage.heading') }}</h3>
-            {{ ui.hint_icon(t('usage.heading_hint'), t('usage.heading')) }}
-        </div>
-        <div class="flex flex-wrap gap-2 min-w-0 max-w-full">
-            <select x-model="range" @change="model = ''; load()" aria-label="{{ t('usage.range') }}" class="border rounded-lg px-3 py-2 text-sm">
+<section class="panel" x-data="usageHistory()" :class="folded ? 'panel--folded' : ''" aria-labelledby="usage-heading">
+    <div class="panel__head">
+        <i data-lucide="calendar-days" aria-hidden="true"></i>
+        <h3 id="usage-heading" class="panel__name">{{ t('usage.heading') }}</h3>
+        {{ ui.hint_icon(t('usage.heading_hint'), t('usage.heading')) }}
+        {{ ui.fold_button("data ? window.t('usage.' + range) + ' · ' + number(data.totals.requests) : ''") }}
+        <div class="panel__actions">
+            <select x-model="range" @change="model = ''; load()" aria-label="{{ t('usage.range') }}" class="panel-select">
                 <option value="today">{{ t('usage.today') }}</option>
                 <option value="yesterday">{{ t('usage.yesterday') }}</option>
                 <option value="7d">{{ t('usage.7d') }}</option>
@@ -14,106 +14,88 @@
                 <option value="90d">{{ t('usage.90d') }}</option>
                 <option value="month">{{ t('usage.month') }}</option>
             </select>
-            <select x-model="model" @change="load()" aria-label="{{ t('usage.model') }}" class="border rounded-lg px-3 py-2 text-sm min-w-0 max-w-48">
+            <select x-model="model" @change="load()" aria-label="{{ t('usage.model') }}" class="panel-select">
                 <option value="">{{ t('usage.all_models') }}</option>
                 <template x-for="id in modelIds" :key="id"><option :value="id" x-text="id"></option></template>
             </select>
         </div>
     </div>
-    <p class="text-xs text-neutral-500 mb-4">{{ t('usage.note') }}</p>
-    <p x-show="error" x-text="error" role="status" class="text-sm text-amber-700 mb-3"></p>
-    <div x-show="disabled" role="status" class="flex flex-wrap items-center gap-3 bg-neutral-50 rounded-xl border border-neutral-200 p-4 mb-3 text-sm text-neutral-600">
+
+    <p x-show="error" x-text="error" role="status" class="panel__pane text-sm text-amber-700"></p>
+    <div x-show="disabled" role="status" class="panel__pane text-sm text-neutral-600">
         <span>{{ t('usage.disabled') }}</span>
-        <button type="button" @click="setSettingsTab('global')" class="font-medium text-neutral-900 underline">{{ t('usage.open_settings') }}</button>
+        <button type="button" @click="setSettingsTab('global')" class="self-start font-medium text-neutral-900 underline">{{ t('usage.open_settings') }}</button>
     </div>
-    <div x-show="loading && !data && !disabled" class="text-sm text-neutral-500">{{ t('usage.loading') }}</div>
+    <p x-show="loading && !data && !disabled" class="panel__pane panel__note">{{ t('usage.loading') }}</p>
+
     <template x-if="data">
         <div :aria-busy="loading">
-            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-                <template x-for="[key, label] in [['requests', 'requests'], ['total_tokens', 'total'], ['prompt_tokens', 'prompt'], ['completion_tokens', 'output'], ['cached_tokens', 'cached']]" :key="key">
-                    <div class="bg-neutral-50 rounded-xl border border-neutral-200 p-4 min-w-0">
-                        <div class="text-xs text-neutral-500">
-                            {{ ui.hint_term("window.t('usage.' + label)", "window.t('usage.' + label + '_hint')", 'key', 'text-left') }}
+            <div class="panel__pane">
+                <div class="panel-figures">
+                    <template x-for="[key, label] in [['requests', 'requests'], ['total_tokens', 'total'], ['prompt_tokens', 'prompt'], ['completion_tokens', 'output'], ['cached_tokens', 'cached']]" :key="key">
+                        <div class="min-w-0">
+                            {{ ui.hint_term("window.t('usage.' + label)", "window.t('usage.' + label + '_hint')", 'key', 'panel__label') }}
+                            <div class="text-xl font-bold tabular-nums" x-text="number(data.totals[key])" :title="data.totals[key].toLocaleString()"></div>
                         </div>
-                        <div class="text-2xl font-semibold mt-2 tabular-nums" x-text="number(data.totals[key])" :title="data.totals[key].toLocaleString()"></div>
+                    </template>
+                </div>
+                <p class="panel__note" x-show="data.totals.requests === 0">{{ t('usage.empty') }}</p>
+            </div>
+
+            <div class="panel__pane" x-show="data.models.length">
+                <template x-for="row in data.models" :key="row.model_id">
+                    <div class="panel-row">
+                        <div class="panel-row__top">
+                            <span class="panel-item__name">
+                                <span class="break-words min-w-0" x-text="row.model_id"></span>
+                                {{ ui.copy_button('apiModelName(row.model_id)', "window.t('usage.copy_model_name_tooltip')") }}
+                            </span>
+                            <span class="panel-row__figures">
+                                <span class="panel-row__value" x-text="number(row.total_tokens)" :title="row.total_tokens.toLocaleString()"></span>
+                                <span class="panel__note" x-text="uiUnit('tokens', 'tok')"></span>
+                            </span>
+                        </div>
+                        <div class="meter meter--thin" aria-hidden="true" :style="{ '--share': data.totals.total_tokens ? row.total_tokens / data.totals.total_tokens : 0 }"></div>
+                        <dl class="panel-facts panel__note">
+                            <template x-for="[key, label] in [['requests', 'requests'], ['prompt_tokens', 'prompt'], ['completion_tokens', 'output'], ['cached_tokens', 'cached']]" :key="key">
+                                <div><dt x-text="window.t('usage.' + label)"></dt><dd x-text="number(row[key])" :title="row[key].toLocaleString()"></dd></div>
+                            </template>
+                            <div><dt>{{ t('usage.speed') }}</dt><dd title="{{ t('usage.speed_hint') }}" x-text="speed(row.generation_tps)"></dd></div>
+                        </dl>
                     </div>
                 </template>
             </div>
-            <p class="text-sm text-neutral-500 mb-3" x-show="data.totals.requests === 0">{{ t('usage.empty') }}</p>
-            <div class="border border-neutral-200 rounded-xl overflow-hidden mb-5">
-                <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{{ t('usage.heading') }}">
-                    <table class="usage-model-table w-full text-sm text-right">
-                        <thead class="bg-neutral-50 text-xs text-neutral-500">
-                            <tr>
-                                <th class="p-3 text-left">{{ ui.static_hint(t('usage.model'), t('usage.model_hint')) }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.requests'), t('usage.requests_hint'), 'requests', 'ml-auto') }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.prompt'), t('usage.prompt_hint'), 'prompt_tokens', 'ml-auto') }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.output'), t('usage.output_hint'), 'completion_tokens', 'ml-auto') }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.cached'), t('usage.cached_hint'), 'cached_tokens', 'ml-auto') }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.total'), t('usage.total_hint'), 'total_tokens', 'ml-auto') }}</th>
-                                <th class="p-3">{{ ui.static_hint(t('usage.speed'), t('usage.speed_hint'), 'generation_tps', 'ml-auto') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="row in data.models" :key="row.model_id">
-                                <tr class="border-t border-neutral-200">
-                                    <th scope="row" class="p-3 text-left font-medium">
-                                        <div class="flex items-center gap-1 min-w-0">
-                                            <span x-text="row.model_id"></span>
-                                            <button x-data="{ copied: false }"
-                                                    @click="copyToClipboard(apiModelName(row.model_id)); copied = true; setTimeout(() => copied = false, 2000)"
-                                                    class="p-1 rounded-md transition-all flex-shrink-0"
-                                                    :class="copied ? 'text-green-500' : 'text-neutral-300 hover:text-neutral-600 hover:bg-neutral-100'"
-                                                    :title="window.t('usage.copy_model_name_tooltip')">
-                                                <svg x-show="!copied" class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                                                <svg x-show="copied" x-cloak class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                                            </button>
-                                        </div>
-                                    </th>
-                                    <template x-for="key in ['requests', 'prompt_tokens', 'completion_tokens', 'cached_tokens', 'total_tokens']" :key="key">
-                                        <td class="p-3" x-text="number(row[key])" :title="row[key].toLocaleString()"></td>
-                                    </template>
-                                    <td class="p-3" x-text="speed(row.generation_tps)"></td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
+
+            <!-- Hours 00 to 23 across: their sums over the range, then each day -->
+            <div class="panel__pane">
+                <div class="panel-row__top">
+                    {{ ui.static_hint(t('usage.heatmap'), t('usage.heatmap_hint'), '', 'panel__label') }}
+                    <span class="panel__note" x-show="hourlyPeak() > 0" x-text="window.t('usage.hour_peak').replace('{n}', number(hourlyPeak()))"></span>
                 </div>
-            </div>
-            <div class="border border-neutral-200 rounded-xl p-4">
-                <div class="flex items-center gap-1.5 mb-2">
-                    <h4 class="text-sm font-semibold">{{ t('usage.heatmap') }}</h4>
-                    {{ ui.hint_icon(t('usage.heatmap_hint'), t('usage.heatmap')) }}
-                </div>
-                <p class="text-xs text-neutral-500 mb-3">{{ t('usage.heatmap_note') }}</p>
-                <div class="overflow-auto" style="max-height: 300px">
-                    <div style="min-width: 600px">
-                        <!-- Hourly totals over the selected range, on the same 24 columns -->
-                        <div class="flex items-center justify-between mb-1 text-xs text-neutral-500">
-                            <span>{{ ui.static_hint(t('usage.trend'), t('usage.trend_hint')) }}</span>
-                            <span class="tabular-nums" x-show="hourlyPeak() > 0" x-text="hourlyPeak().toLocaleString()"></span>
-                        </div>
-                        <div class="heat-strip mb-2">
-                            <span></span>
-                            <template x-for="(total, hour) in hourlyTotals()" :key="hour">
-                                <span class="heat-strip__bar" :style="hourlyBarStyle(total)"
-                                      :title="String(hour).padStart(2, '0') + ':00 · ' + total.toLocaleString() + ' tokens'"></span>
-                            </template>
-                        </div>
-                        <div style="display:grid;grid-template-columns:90px repeat(24,minmax(0,1fr));gap:3px" class="text-xs text-neutral-500 mb-1">
-                            <span></span><template x-for="hour in 24" :key="hour"><span x-text="(hour - 1) % 3 === 0 ? String(hour - 1).padStart(2, '0') : ''"></span></template>
-                        </div>
+                <div class="heat">
+                    <div class="heat__row heat__row--bars">
+                        <span title="{{ t('usage.trend_hint') }}">{{ t('usage.trend_short') }}</span>
+                        <template x-for="(total, hour) in hourlyTotals()" :key="hour">
+                            <span class="heat-strip__bar" :style="hourlyBarStyle(total)" :title="heatText('', hour, total)"></span>
+                        </template>
+                    </div>
+                    <div class="heat__days" tabindex="0" role="region" aria-label="{{ t('usage.heatmap') }}">
                         <template x-for="day in [...data.heatmap].reverse()" :key="day.date">
-                            <div style="display:grid;grid-template-columns:90px repeat(24,minmax(0,1fr));gap:3px" class="mb-1 items-center">
-                                <span class="text-xs text-neutral-500" x-text="day.date"></span>
+                            <div class="heat__row">
+                                <span x-text="dayText(day.date)" :title="day.date"></span>
                                 <template x-for="(tokens, hour) in day.tokens" :key="hour">
-                                    <span role="img" :aria-label="day.date + ' ' + hour + ':00 · ' + tokens.toLocaleString() + ' tokens'" :title="day.date + ' ' + hour + ':00 · ' + tokens.toLocaleString() + ' tokens'" :style="{backgroundColor: shade(tokens), height: '14px', borderRadius: '2px'}"></span>
+                                    <span class="heat__cell" role="img" :aria-label="heatText(day.date, hour, tokens)" :title="heatText(day.date, hour, tokens)" :style="{ backgroundColor: shade(tokens) }"></span>
                                 </template>
                             </div>
                         </template>
                     </div>
+                    <div class="heat__row" aria-hidden="true">
+                        <span></span><template x-for="hour in 24" :key="hour"><span x-text="(hour - 1) % 6 === 0 ? String(hour - 1).padStart(2, '0') : ''"></span></template>
+                    </div>
                 </div>
+                <p class="panel__note">{{ t('usage.heatmap_note') }}</p>
             </div>
         </div>
     </template>
+    <div class="panel__foot">{{ t('usage.note') }}</div>
 </section>

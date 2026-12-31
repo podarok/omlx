@@ -919,7 +919,10 @@ assert.equal(lib.COLUMNS, 24);
 assert.equal(lib.MIN_W, 6);
 const def = lib.defaultLayout();
 assert.equal(def.blocks.length, 8);
-assert.ok(def.blocks.every((b, i) => b.x === 0 && b.y === i && b.w === 24));
+assert.deepEqual(plain(def.blocks.map(b => b.id)).sort(), plain(lib.BLOCK_IDS).sort());
+// The blocks of a row stand side by side and never pass the grid's edge.
+assert.ok(def.blocks.every(b => b.x + b.w <= 24
+    && def.blocks.every(o => o === b || o.y !== b.y || o.x >= b.x + b.w || b.x >= o.x + o.w)));
 assert.deepEqual(plain(lib.normalizeLayout(null)), plain(def));
 assert.deepEqual(plain(lib.normalizeLayout({ blocks: 'nope' })), plain(def));
 
@@ -991,7 +994,6 @@ const ids = () => plain(app.servingStatTiles.map(tile => tile.id));
 
 app.dashLayout = context.DashboardLayout.defaultLayout();
 assert.deepEqual(ids(), ['requests', 'prefill_tokens', 'cached_tokens', 'cache_efficiency']);
-assert.equal(app.servingStatGridClass, 'grid-cols-2 lg:grid-cols-4');
 
 app.dashEditing = true;
 app.dashDraft = { width: 'default', ...app._dashServingTileDraft(app.dashLayout.serving_stats_tiles) };
@@ -1003,7 +1005,6 @@ assert.equal(app.dashTileLocked('generated_tokens'), true);
 app.toggleDashTile('generated_tokens');
 assert.equal(app.dashTileChecked('generated_tokens'), false);
 app.toggleDashTile('cached_tokens');
-assert.equal(app.servingStatGridClass, 'grid-cols-2 lg:grid-cols-3');
 app.toggleDashTile('generated_tokens');
 assert.deepEqual(ids(), ['requests', 'prefill_tokens', 'cache_efficiency', 'generated_tokens']);
 
@@ -1027,7 +1028,6 @@ assert.deepEqual(ids(), ['requests']);
 assert.equal(app.dashTileLocked('requests'), true);
 app.toggleDashTile('requests');
 assert.deepEqual(ids(), ['requests']);
-assert.equal(app.servingStatGridClass, 'grid-cols-1');
 
 // Values follow the stats scope.
 app.toggleDashTile('generated_tokens');

@@ -121,9 +121,6 @@
     const ORGAN_FIRE_GATE = 0.02;
     // The tokens a DFlash2 block of Splash drafts for one request alone.
     const DFLASH2_BLOCK = 6;
-    // Static class strings so Tailwind keeps them; indexed by tile count.
-    // Phones pair the tiles two per row; wider screens step up to three or four.
-    const SERVING_STAT_GRID_CLASSES = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-2 lg:grid-cols-3', 'grid-cols-2 lg:grid-cols-4'];
     // Accuracy bench presets: benchmark -> samples, where 0 is the full
     // dataset. `standard` is the default selection; `full` is built from the
     // catalogue.
@@ -1800,6 +1797,14 @@
                 }
             },
 
+            askUnloadModel(modelId) {
+                if (window.confirm(window.t('status.active_models.unload_confirm').replace('{name}', modelId))) return this.unloadModel(modelId);
+            },
+
+            askAbortRequest(modelId, requestId) {
+                if (window.confirm(window.t('status.active_models.stop_confirm'))) return this.abortRequest(modelId, requestId);
+            },
+
             async abortRequest(modelId, requestId) {
                 try {
                     const response = await fetch(
@@ -2115,6 +2120,9 @@
             // Live CORTEX organ telemetry from /admin/api/ec-training/organs-live.
             organsLive: null,
             organsFailed: false,
+            // When /admin/api/stats last answered, and how many seconds ago that is.
+            statsAt: 0,
+            statsAge: 0,
             _organsLiveTimer: null,
 
             showHint(el, text, raw) {
@@ -4615,13 +4623,6 @@
                     };
                 });
             },
-            generationTpsClass(tps) {
-                const v = Number(tps) || 0;
-                if (v <= 0) return 'text-neutral-900';
-                if (v < 20) return 'text-red-600';
-                if (v >= 45) return 'text-green-700';
-                return 'text-amber-700';
-            },
             // A number as the UI's language writes it.
             uiNumber(value, digits = 0) {
                 const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en';
@@ -4759,9 +4760,6 @@
                 const val = window.t(k);
                 return val !== k ? val : window.t('models.type_hint.default');
             },
-            get servingStatGridClass() {
-                return SERVING_STAT_GRID_CLASSES[this.servingStatTiles.length] || '';
-            },
             // Every tile in picker order, selected ones first.
             _dashServingTileDraft(tiles) {
                 const lib = this._dashLayoutLib();
@@ -4852,6 +4850,11 @@
                 const syncNarrow = () => {
                     this.dashEditAvailable = !narrow.matches;
                     if (narrow.matches && this.dashEditing) this.cancelDashboardEdit();
+                    // A turned phone changes the number of columns: place the blocks anew.
+                    if (this.dashPlacedIds.length) {
+                        dashGrid.onResize();
+                        this.applyDashboardLayout(this.dashLayout);
+                    }
                 };
                 narrow.addEventListener('change', syncNarrow);
                 syncNarrow();
@@ -4904,6 +4907,8 @@
                 const bottoms = new Array(lib.COLUMNS).fill(0);
                 [...layout.blocks]
                     .sort((a, b) => a.y - b.y || a.x - b.x)
+                    // One column takes every block whole, else two of a row would claim the same place.
+                    .map(block => (dashGrid.getColumn() === 1 ? { ...block, x: 0, w: lib.COLUMNS } : block))
                     .forEach(block => {
                         const y = Math.max(...bottoms.slice(block.x, block.x + block.w));
                         const el = this._dashPlace(block.id, { x: block.x, y, w: block.w });
@@ -5501,6 +5506,7 @@
                     if (response.ok) {
                         const data = await response.json();
                         this.stats = { ...this.stats, ...data };
+                        this.statsAt = Date.now();
                         this.recordThroughputSample();
                     } else if (response.status === 401) {
                         window.location.href = '/admin';
@@ -5610,12 +5616,128 @@
                 this.stopStatsRefresh();
                 this.loadStats();
                 this.loadOrgansLive();
+                // A page nobody looks at asks for nothing; the first tick after it shows again catches up.
                 this._statsRefreshTimer = setInterval(() => {
-                    this.loadStats(false);
+                    if (!document.hidden) this.loadStats(false);
+                    this.statsAge = this.statsAt ? Math.round((Date.now() - this.statsAt) / 1000) : 0;
                 }, 500);
                 this._organsLiveTimer = setInterval(() => {
-                    this.loadOrgansLive();
+                    if (!document.hidden) this.loadOrgansLive();
                 }, 5000);
+            },
+
+            // Without an answer for 5 seconds, ten polls, the figures are old and the page says so.
+            statsStale() { return this.statsAge >= 5; },
+
+            serverState() {
+                const busy = ['restarting', 'waiting'].includes(this.restartServer.status);
+                if (busy) return { tone: 'panel-state--busy', text: window.t('status.header.restarting'), hint: window.t('status.header.restarting_hint') };
+                if (this.statsStale()) return { tone: 'panel-state--bad', text: window.t('status.header.offline'), hint: window.t('status.header.offline_hint') };
+                return { tone: 'panel-state--ok', text: window.t('status.header.running'), hint: window.t('status.header.running_hint') };
+            },
+
+            // Memory against the limits the server enforces.
+            memoryState() {
+                const mp = this.stats.active_models?.memory_pressure;
+                if (!mp?.enabled || !mp.hard_bytes) return null;
+                const left = this.formatSizeBytes(Math.abs((mp.soft_bytes || mp.hard_bytes) - mp.current_bytes));
+                const say = (tone, key) => ({ tone, text: window.t('status.memory.' + key), note: window.t('status.memory.' + key + '_note').replace('{size}', left) });
+                if (mp.current_bytes >= mp.hard_bytes) return say('bad', 'hard');
+                if (mp.soft_bytes && mp.current_bytes >= mp.soft_bytes) return say('warn', 'soft');
+                return say('ok', 'ok');
+            },
+
+            activityState() {
+                const am = this.stats.active_models || {}, models = am.models || [];
+                if (models.some(m => m.is_loading)) return { tone: 'panel-state--busy', text: window.t('status.active_models.state_loading') };
+                const n = (am.total_active_requests || 0) + (am.total_waiting_requests || 0);
+                if (n) return { tone: 'panel-state--busy', text: window.t('status.active_models.state_requests').replace('{n}', n) };
+                return { tone: '', text: window.t(models.length ? 'status.active_models.idle' : 'status.active_models.state_empty') };
+            },
+
+            modelLoadText(m) {
+                const parts = [window.t('status.active_models.state_loading')];
+                if (m.loading_elapsed_seconds != null) parts.push(this.formatDurationShort(m.loading_elapsed_seconds));
+                if (m.loading_remaining_seconds_estimate != null) parts.push(window.t('status.active_models.left').replace('{time}', this.formatDurationShort(m.loading_remaining_seconds_estimate)));
+                return parts.join(' · ');
+            },
+
+            modelIdleText(m) {
+                const parts = [window.t('status.active_models.idle')];
+                if (m.idle_seconds != null) parts.push(this.formatDurationShort(m.idle_seconds));
+                if (m.ttl_remaining_seconds != null) parts.push(window.t('status.active_models.unloads_in').replace('{time}', this.formatDurationShort(m.ttl_remaining_seconds)));
+                return parts.join(' · ');
+            },
+
+            // One row for each request of a model, whatever it does: read, write, other work, wait.
+            requestRows(m) {
+                const tokens = n => this.formatTokenCount(n || 0) + ' ' + this.uiUnit('tokens', 'tok');
+                const speed = (v, digits) => this.uiNumber(v, digits) + ' ' + this.uiUnit('tokens_per_second', 'tok/s');
+                const time = s => s == null ? '' : this.formatDurationShort(s);
+                const line = parts => parts.filter(Boolean).join(' · ');
+                const say = key => window.t('status.active_models.' + key);
+                return [
+                    ...(m.prefilling || []).map(p => {
+                        // Before the engine has counted the prompt there is no share to show.
+                        const share = p.total > 0 ? Math.min(1, p.processed / p.total) : null;
+                        return { id: p.request_id, dot: 'bg-blue-500 animate-pulse', share,
+                            title: line([say('reading'), share != null && Math.round(100 * share) + '%', p.detail]),
+                            meta: line([share != null && this.formatTokenCount(p.processed) + ' / ' + tokens(p.total),
+                                p.scored_tokens && 'draft scored ' + this.formatTokenCount(p.scored_tokens),
+                                p.selected_tokens && 'selected ' + this.formatTokenCount(p.selected_tokens) + (p.keep_percent != null ? ' (' + p.keep_percent + '%)' : ''),
+                                p.speed > 0 && speed(p.speed, 0), time(p.elapsed), p.eta != null && say('left').replace('{time}', time(p.eta))]) };
+                    }),
+                    ...(m.generating || []).map(g => ({ id: g.request_id, dot: 'bg-green-500 animate-pulse',
+                        title: line([say('generating'), g.tokens_per_second > 0 && speed(g.tokens_per_second, 1)]),
+                        meta: line([tokens(g.generated_tokens), time(g.elapsed_seconds),
+                            g.last_activity_age_seconds >= 3 && this.formatActivityAge(g.last_activity_age_seconds)]) })),
+                    ...(m.activities || []).map(a => ({ id: a.request_id, dot: this.activityDotClass(a.last_activity_age_seconds), fixed: true,
+                        title: a.detail || a.kind || say('active'), meta: line([this.formatActivityMetadata(a), time(a.elapsed_seconds)]) })),
+                    ...(m.waiting || []).map(w => ({ id: w.request_id, dot: 'bg-amber-400',
+                        title: say('waiting') + ' #' + w.queue_position,
+                        meta: line([time(w.elapsed_seconds), w.prompt_tokens > 0 && say('waiting_prompt_tokens').replace('{count}', this.formatTokenCount(w.prompt_tokens))]) })),
+                ];
+            },
+
+            // The speed of answers against what is known of it: 50 to 60 is usual, under 20 the GPU is busy elsewhere.
+            servingSpeed() {
+                const s = this.statsScope === 'alltime' ? this.alltimeStats : this.stats;
+                const v = Number(s.avg_generation_tps) || 0;
+                return { value: v, text: v ? this.uiNumber(v, 1) : '—', prefill: Number(s.avg_prefill_tps) || 0,
+                    state: !v ? null : v < 20 ? { tone: 'panel-state--bad', text: window.t('status.speed.state_busy') }
+                        : v >= 50 ? { tone: 'panel-state--ok', text: window.t('status.speed.state_normal') } : null };
+            },
+
+            // The rows the tile picker chose; the share from the cache has a bar, for it alone has a range.
+            servingRows() {
+                const s = this.statsScope === 'alltime' ? this.alltimeStats : this.stats;
+                return this.servingStatTiles.map(tile => tile.id !== 'cache_efficiency' ? tile
+                    : { ...tile, value: this.uiNumber(s.cache_efficiency, 1) + '%', unit: '', share: (Number(s.cache_efficiency) || 0) / 100,
+                        meta: window.t('status.stat.cached_of').replace('{cached}', this.formatTokenCount(s.total_cached_tokens || 0)).replace('{all}', this.formatTokenCount(s.total_prompt_tokens || 0)) });
+            },
+
+            ssdCacheText() {
+                const c = this.stats.runtime_cache || {};
+                return window.t('status.runtime_cache.used_of').replace('{used}', this.formatSizeBytes(c.total_size_bytes || 0)).replace('{max}', this.formatSizeBytes(c.disk_max_bytes || 0));
+            },
+
+            // A model of the disk cache in one line of what it holds.
+            cacheModelText(m) {
+                const say = (key, n) => window.t('status.runtime_cache.' + key).replace('{n}', n);
+                if (m.cache_tier === 'rank-prompt-snapshot') {
+                    const r = m.rank_prompt_cache || {};
+                    return [window.t('cluster.badge.rank_cache') + ': ' + this.uiNumber(100 * (r.hit_rate || 0), 1) + '%',
+                        this.formatNumber(r.entries || 0) + ' ' + window.t('cluster.badge.rank_cache_entries'), this.formatSizeBytes(r.bytes || 0)].join(' · ');
+                }
+                const parts = [m.block_size && say('n_block', m.block_size),
+                    m.has_sub_block_cache ? say('n_indexed_tokens', m.indexed_blocks_display) : say('n_blocks', this.formatNumber(m.indexed_blocks || 0)),
+                    m.has_sub_block_cache && window.t('status.active_models.cached_tokens').replace('{count}', m.last_partial_tokens_skipped || m.indexed_blocks_display || ('<' + (m.block_size || '?'))),
+                    say('n_files', this.formatNumber(m.num_files || 0)), this.formatSizeBytes(m.total_size_bytes || 0)];
+                if (this.stats.runtime_cache?.hot_cache_max_bytes > 0) parts.push(say('n_memory', this.formatNumber(m.hot_cache_entries || 0)) + ' ' + this.formatSizeBytes(m.hot_cache_size_bytes || 0));
+                if (m.cache_tier === 'splash' && m.splash_cache) parts.push(
+                    window.t('status.runtime_cache.splash_reused') + ' ' + this.formatNumber(m.splash_cache.reused_tokens || 0) + ' ' + window.t('status.runtime_cache.splash_tok'),
+                    window.t('status.runtime_cache.splash_state') + ' ' + this.formatNumber(m.splash_cache.state_entries || 0) + ', ' + this.formatSizeBytes(m.splash_cache.state_bytes || 0));
+                return parts.filter(Boolean).join(' · ');
             },
 
             stopStatsRefresh() {
@@ -5632,9 +5754,9 @@
             formatNumber(num) {
                 const compact = window.omlxCount?.eastAsian?.(num);
                 if (compact != null) return compact;
-                if (num >= 1000000000) return (num / 1000000000).toFixed(1) + 'B';
-                if (num >= 10000000) return (num / 1000000).toFixed(1) + 'M';
-                return num.toLocaleString();
+                if (num >= 1000000000) return this.uiNumber(num / 1000000000, 1) + this.uiUnit('billion', 'B');
+                if (num >= 10000000) return this.uiNumber(num / 1000000, 1) + this.uiUnit('million', 'M');
+                return this.uiNumber(num);
             },
 
             setStatsNumberScale(value) {
@@ -5680,8 +5802,8 @@
             },
 
             formatSizeBytes(bytes) {
-                if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
-                if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(0) + ' MB';
+                if (bytes >= 1024 * 1024 * 1024) return this.uiNumber(bytes / (1024 * 1024 * 1024), 1) + ' ' + this.uiUnit('gb', 'GB');
+                if (bytes >= 1024 * 1024) return this.uiNumber(bytes / (1024 * 1024)) + ' ' + this.uiUnit('mb', 'MB');
                 return '0';
             },
 
@@ -5696,20 +5818,27 @@
             formatTokenCount(n) {
                 const compact = window.omlxCount?.eastAsian?.(n);
                 if (compact != null) return compact;
-                if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
-                if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+                if (n >= 1000000) return this.uiNumber(n / 1000000, 1) + this.uiUnit('million', 'M');
+                if (n >= 1000) return this.uiNumber(n / 1000, 1) + this.uiUnit('thousand', 'k');
                 return String(n);
+            },
+
+            // A unit as the UI's language writes it, the space before it included where the language puts one.
+            uiUnit(key, english) {
+                const text = window.t('unit.' + key);
+                return !text || text === 'unit.' + key ? english : text;
             },
 
             formatDurationShort(seconds) {
                 if (seconds == null || !Number.isFinite(seconds)) return '—';
-                if (seconds < 1) return seconds.toFixed(1) + 's';
-                if (seconds < 60) return Math.round(seconds) + 's';
+                const s = this.uiUnit('second', 's'), m = this.uiUnit('minute', 'm'), h = this.uiUnit('hour', 'h');
+                if (seconds < 1) return this.uiNumber(seconds, 1) + s;
+                if (seconds < 60) return Math.round(seconds) + s;
                 const minutes = Math.floor(seconds / 60);
                 const rem = Math.round(seconds % 60);
-                if (minutes < 60) return minutes + 'm ' + rem + 's';
+                if (minutes < 60) return minutes + m + ' ' + rem + s;
                 const hours = Math.floor(minutes / 60);
-                return hours + 'h ' + (minutes % 60) + 'm';
+                return hours + h + ' ' + (minutes % 60) + m;
             },
 
             formatActivityAge(seconds) {
@@ -5784,9 +5913,10 @@
                 const days = Math.floor(total / 86400);
                 const hours = Math.floor((total % 86400) / 3600);
                 const minutes = Math.floor((total % 3600) / 60);
-                if (days > 0) return `${days}d ${hours}h`;
-                if (hours > 0) return `${hours}h ${minutes}m`;
-                return `${minutes}m`;
+                const d = this.uiUnit('day', 'd'), h = this.uiUnit('hour', 'h'), m = this.uiUnit('minute', 'm');
+                if (days > 0) return `${days}${d} ${hours}${h}`;
+                if (hours > 0) return `${hours}${h} ${minutes}${m}`;
+                return `${minutes}${m}`;
             },
 
             async unloadAllModels() {
@@ -5814,14 +5944,17 @@
 
             modelSizeLabel(model) {
                 if (!model) return '-';
-                const estimated = model.estimated_size_formatted || '-';
+                // The server writes "22.06GB"; read as "22.1 GB" in the UI's language.
+                const local = text => String(text || '').replace(/^([\d.]+)\s*(GB|MB)$/, (_, n, unit) =>
+                    this.uiNumber(n, unit === 'GB' ? 1 : 0) + ' ' + this.uiUnit(unit.toLowerCase(), unit));
+                const estimated = local(model.estimated_size_formatted) || '-';
                 if (model.is_loading) {
                     return estimated;
                 }
                 // actual_size is a rough phys_footprint delta captured at load
                 // time and can include neighboring KV growth — mark with ~obs
                 // so it doesn't read as exact.
-                const actual = model.actual_size_formatted;
+                const actual = local(model.actual_size_formatted);
                 if (!actual) {
                     return estimated;
                 }

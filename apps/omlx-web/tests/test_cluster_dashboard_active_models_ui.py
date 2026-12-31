@@ -15,11 +15,11 @@ def test_status_template_renders_cluster_badge_and_rank_cache_row():
     javascript = (ROOT / "omlx_web/static/js/dashboard.js").read_text()
     en = json.loads((ROOT / "omlx_web/i18n/en.json").read_text())
 
-    assert status.count("clusterBadgeLabel(m.cluster)") == 2  # mobile + desktop
+    assert status.count("clusterBadgeLabel(m.cluster)") == 1
     assert "clusterBadgeLabel(cluster)" in javascript
     assert "m.cluster?.live?.stale" in status
     assert "m.cache_tier === 'rank-prompt-snapshot'" in status
-    assert "m.rank_prompt_cache" in status
+    assert "m.rank_prompt_cache" in javascript
     for key in (
         "cluster.badge.label",
         "cluster.badge.tensor",

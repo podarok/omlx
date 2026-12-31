@@ -1,0 +1,44 @@
+{% import "components/ui.html" as ui %}
+<!-- Does the server run, since when, are the figures fresh; the two lifecycle actions, folded on a phone. -->
+<section class="panel panel--strip mb-4 sm:mb-6" x-data="{ folded: true }" :class="folded ? 'panel--folded' : ''" aria-label="{{ t('status.header.label') }}">
+    <div class="panel__head">
+        <div class="flex flex-wrap items-center gap-2" role="status">
+            <button type="button" class="panel-state" :class="serverState().tone" :title="serverState().hint"
+                    :aria-describedby="hint.el === $el && hint.open ? 'ui-hint-popover' : null"
+                    @mouseenter="showHint($el, serverState().hint)" @mouseleave="hideHint($el)"
+                    @focus="showHint($el, serverState().hint)" @blur="hideHint($el)"
+                    @click.stop="toggleHint($el, serverState().hint)" @keydown.escape.stop="closeHint()"
+                    x-text="serverState().text"></button>
+            <span class="panel__note" x-show="stats.uptime_seconds != null && !statsStale()">
+                {{ ui.hint_term("window.t('status.header.up_for').replace('{time}', formatUptime(stats.uptime_seconds))", "window.t('status.header.uptime_hint')") }}
+            </span>
+            <span class="text-xs text-red-600" x-show="statsStale()" x-cloak
+                  x-text="window.t('status.header.data_age').replace('{time}', formatDurationShort(statsAge))"></span>
+        </div>
+        {{ ui.fold_button("window.t('status.header.manage')") }}
+        <div class="panel__actions">
+            <span class="panel__note w-full sm:w-auto sm:mr-2 flex flex-wrap items-center gap-x-1.5">
+                <span>oMLX v{{ version }}</span>
+                <span x-show="stats.host">
+                    · {{ ui.hint_term("stats.host + ':' + stats.port", "window.t('status.header.address_hint')", "'host:port'", "font-mono") }}
+                </span>
+            </span>
+            <button type="button" @click="restartServerStart()"
+                    :disabled="restartServer.status === 'restarting' || restartServer.status === 'waiting'"
+                    title="{{ t('status.header.restart_hint') }}" class="panel-button">
+                <i data-lucide="rotate-cw" aria-hidden="true"></i>{{ t('settings.server.restart_button') }}
+            </button>
+            <button type="button" @click="unloadAllModels()"
+                    :disabled="!(stats.active_models?.models || []).some(m => !m.is_loading)"
+                    title="{{ t('status.header.unload_all_hint') }}" class="panel-button">
+                <i data-lucide="power" aria-hidden="true"></i>{{ t('status.header.unload_all') }}
+            </button>
+        </div>
+    </div>
+    <!-- Restart failures stay visible here until the next attempt -->
+    <template x-if="restartServer.status === 'error' || restartServer.status === 'unsupported'">
+        <p class="panel__foot panel__foot--keep" role="status"
+           :class="restartServer.status === 'error' ? 'text-red-600' : 'text-amber-700'"
+           x-text="restartServer.message"></p>
+    </template>
+</section>

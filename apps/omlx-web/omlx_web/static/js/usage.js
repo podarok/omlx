@@ -13,6 +13,15 @@ function usageHistory() {
     return {
         range: 'today', model: '', modelIds: [], data: null, error: '', disabled: false, loading: false, peak: 1, displayedQuery: '',
         timer: null, request: null,
+        // Phones show the head alone until it is opened (panel--folded).
+        folded: true,
+        dayText(date) {
+            const [y, m, d] = date.split('-').map(Number);
+            return new Intl.DateTimeFormat(usageLocale(), {day: 'numeric', month: 'short'}).format(new Date(y, m - 1, d));
+        },
+        heatText(date, hour, tokens) {
+            return `${date} ${String(hour).padStart(2, '0')}:00 · ${window.omlxCount.exact(tokens, usageLocale())} ${this.uiUnit('tokens', 'tok')}`.trim();
+        },
         init() {
             this.$watch('mainTab', tab => {
                 if (tab === 'status') this.load();
@@ -87,6 +96,6 @@ function usageHistory() {
             if (compact != null) return compact;
             return new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1}).format(value || 0);
         },
-        speed(value) { return value == null ? '—' : value.toFixed(1); },
+        speed(value) { return value == null ? '—' : this.uiNumber(value, 1); },
     };
 }

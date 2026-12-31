@@ -33,11 +33,27 @@
     const SERVING_TILE_MAX = 4;
     const DEFAULT_SERVING_TILES = SERVING_TILE_IDS.slice(0, SERVING_TILE_MAX);
 
+    // What runs now comes first, what rarely changes last. A phone stacks the same order.
+    const DEFAULT_ROWS = [
+        [['active_models', 14], ['serving_stats', 10]],
+        [['cortex', 14], ['cache_observability', 10]],
+        [['api_endpoints', 14]],
+        [['usage_history', 24]],
+        [['applications', 14], ['engine_versions', 10]],
+    ];
+
     function defaultLayout() {
         return {
             version: 1,
             width: 'default',
-            blocks: BLOCK_IDS.map((id, index) => ({ id, x: 0, y: index, w: COLUMNS })),
+            blocks: DEFAULT_ROWS.flatMap((row, y) => {
+                let x = 0;
+                return row.map(([id, w]) => {
+                    const block = { id, x, y, w };
+                    x += w;
+                    return block;
+                });
+            }),
             serving_stats_tiles: [...DEFAULT_SERVING_TILES],
         };
     }

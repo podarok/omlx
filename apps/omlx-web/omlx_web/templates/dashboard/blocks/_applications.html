@@ -69,18 +69,15 @@
 {% endmacro %}
 
 <!-- Applications -->
-<div class="bg-white rounded-2xl border border-neutral-200 overflow-hidden"
-     x-data="{ tool: null }"
-     @keydown.escape="tool = null">
-    <div class="flex items-center justify-between px-4 sm:px-6 py-4 bg-neutral-100 border-b border-neutral-200">
-        <div class="flex items-center gap-3">
-            <i data-lucide="layout-grid" class="w-4 h-4 text-neutral-500"></i>
-            <span class="text-xs font-bold uppercase tracking-wider text-neutral-600">
-                {{ ui.static_hint(t('status.integrations.section_label'), t('status.integrations.section_hint')) }}
-            </span>
-        </div>
+<section class="panel" x-data="{ tool: null, folded: true }" :class="folded ? 'panel--folded' : ''"
+         aria-label="{{ t('status.integrations.section_label') }}" @keydown.escape="tool = null">
+    <div class="panel__head">
+        <i data-lucide="layout-grid" aria-hidden="true"></i>
+        {{ ui.static_hint(t('status.integrations.section_label'), t('status.integrations.section_hint'), '', 'panel__name') }}
+        {{ ui.fold_button("''") }}
     </div>
-    <div class="px-4 py-4 sm:px-6 sm:py-5">
+    <div class="panel__pane">
+
 
         <div class="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-1.5"
              role="group"
@@ -222,4 +219,4 @@
 
         <p x-show="!tool" class="mt-3 px-1 text-xs text-neutral-400">{{ t('status.integrations.pick_tool') }}</p>
     </div>
-</div>
+</section>
