@@ -379,6 +379,39 @@ def live_first_token(statuses: list[dict]) -> dict | None:
             "memory_wait_share": n["memory_ms"] / n["all_ms"] if n["all_ms"] > 0 else None}
 
 
+# What a decode cycle spends on routed experts that are not in memory, from the "streamed_experts" of Splash's /status.
+_EXPERTS_BASE: dict = {}
+
+
+def _expert_totals(statuses: list[dict]) -> dict | None:
+    for status in statuses:
+        decode = (status.get("streamed_experts") or {}).get("decode")
+        if decode and decode.get("host_steps"):
+            m = status.get("metrics") or {}
+            widths = (status.get("scheduler") or {}).get("decode_batches_by_width") or {}
+            return {"cycles": sum(widths.values()), "joint_cycles": sum(v for k, v in widths.items() if k != "b1"),
+                    "load_ms": decode["host_steps"]["work_ms"]["total"], "cycle_ms": m.get("decode_cycle_ms", 0.0),
+                    "routed": decode["routed"], "read": decode["read"], "prefetched": decode["prefetched"],
+                    "read_ahead": decode["read_ahead"], "read_bytes": decode["read_bytes"]}
+    return None
+
+
+def live_experts(statuses: list[dict]) -> dict | None:
+    """The totals of decode cycles since Clear, and the load of experts a cycle.
+
+    The load runs from the end of the routing to the last expert read. The GPU may run the experts in memory beside it,
+    so it is the most that a cycle can wait for the SSD.
+    """
+    now = _expert_totals(statuses)
+    if now is None:
+        return None
+    base = _EXPERTS_BASE if _EXPERTS_BASE.get("cycles", 0) <= now["cycles"] else {}
+    n = {k: v - base.get(k, 0) for k, v in now.items()}
+    return {**n, "load_ms_a_cycle": n["load_ms"] / n["cycles"] if n["cycles"] else None,
+            "load_share": n["load_ms"] / n["cycle_ms"] if n["cycle_ms"] > 0 else None,
+            "hit_rate": 1 - n["read"] / n["routed"] if n["routed"] else None}
+
+
 def clear_organ_stats(statuses: list[dict] | None = None) -> None:
     """Zero the dashboard's organ and draft module counters from now on (the dashboard's Clear)."""
     if statuses is None:
@@ -387,6 +420,8 @@ def clear_organ_stats(statuses: list[dict] | None = None) -> None:
     _DRAFTER_BASE.update(_draft_adapter(statuses) or {})
     _FIRST_TOKEN_BASE.clear()
     _FIRST_TOKEN_BASE.update(_first_token_totals(statuses) or {})
+    _EXPERTS_BASE.clear()
+    _EXPERTS_BASE.update(_expert_totals(statuses) or {})
     _ORGAN_BASE.clear()
     for status in statuses:
         o = status.get("organs")
@@ -439,7 +474,8 @@ async def organs_live() -> dict:
 
     def read() -> dict:
         statuses = _engine_statuses()
-        return {**live_organs(statuses), "drafter": live_drafter(statuses), "first_token": live_first_token(statuses)}
+        return {**live_organs(statuses), "drafter": live_drafter(statuses), "first_token": live_first_token(statuses),
+                "experts": live_experts(statuses)}
 
     return await asyncio.to_thread(read)
 

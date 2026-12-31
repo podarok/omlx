@@ -3211,5 +3211,9 @@
   "status.speed.prompt_processing_all": "All the time to the first token, waits included",
   "status.speed.memory_wait": "Wait for memory",
   "status.speed.memory_wait_hint": "How long a request waits, on average, until there is free memory for it. It grows when two long conversations run at once.",
-  "status.speed.memory_wait_sub": "A request on average · {share}% of the time to the first token"
+  "status.speed.memory_wait_sub": "A request on average · {share}% of the time to the first token",
+  "unit.millisecond": "ms",
+  "status.speed.expert_load": "Loading experts",
+  "status.speed.expert_load_hint": "Some parts of the model stay on the SSD. This is the time a writing step takes to bring in those that it lacks. The GPU does other work during a part of it, so the real wait is no longer than this.",
+  "status.speed.expert_load_sub": "A writing step on average · {share}% of its time · {hits}% of experts were in memory"
 }

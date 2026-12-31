@@ -5713,12 +5713,16 @@
             readingRows() {
                 // Before the first answer the row stays, empty, so that nothing below it moves.
                 const live = this.statsScope === 'alltime' ? null : this.organsLive ? this.organsLive.first_token : {};
+                const experts = this.statsScope === 'alltime' ? null : this.organsLive ? this.organsLive.experts : {};
                 const speed = (live ? live.read_tps : this.servingSpeed().prefill) || 0, share = live?.memory_wait_share || 0;
                 const row = (key, value, note, share) => ({ key, name: window.t('status.speed.' + key), hint: window.t('status.speed.' + key + '_hint'), value, note, share });
                 return [row('prompt_processing', speed ? this.uiNumber(speed) + ' ' + this.uiUnit('tokens_per_second', 'tok/s') : '—',
                         window.t(live ? 'status.speed.prompt_processing_sub' : 'status.speed.prompt_processing_all')),
                     ...(live ? [row('memory_wait', live.memory_wait_seconds == null ? '—' : this.uiNumber(live.memory_wait_seconds, 1) + this.uiUnit('second', 's'),
-                        window.t('status.speed.memory_wait_sub').replace('{share}', this.uiNumber(100 * share)), share)] : [])];
+                        window.t('status.speed.memory_wait_sub').replace('{share}', this.uiNumber(100 * share)), share)] : []),
+                    ...(experts ? [row('expert_load', experts.load_ms_a_cycle == null ? '—' : this.uiNumber(experts.load_ms_a_cycle, 1) + ' ' + this.uiUnit('millisecond', 'ms'),
+                        window.t('status.speed.expert_load_sub').replace('{share}', this.uiNumber(100 * (experts.load_share || 0)))
+                            .replace('{hits}', this.uiNumber(100 * (experts.hit_rate || 0), 1)), experts.load_share || 0)] : [])];
             },
 
             // The rows the tile picker chose; the share from the cache has a bar, for it alone has a range.

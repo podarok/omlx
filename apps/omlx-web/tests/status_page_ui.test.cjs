@@ -45,10 +45,12 @@ test('reading a prompt and waiting for memory are told apart', () => {
     const { app } = make('en');
     const values = () => Array.from(app.readingRows(), r => r.value);
     app.stats.avg_prefill_tps = 150.3;
-    assert.deepEqual(values(), ['—', '—']);
-    app.organsLive = { first_token: { read_tps: 432.6, memory_wait_seconds: 5.03, memory_wait_share: 0.54 } };
-    assert.deepEqual(values(), ['433 tok/s', '5.0s']);
+    assert.deepEqual(values(), ['—', '—', '—']);
+    app.organsLive = { first_token: { read_tps: 432.6, memory_wait_seconds: 5.03, memory_wait_share: 0.54 },
+        experts: { load_ms_a_cycle: 11.96, load_share: 0.14, hit_rate: 0.982 } };
+    assert.deepEqual(values(), ['433 tok/s', '5.0s', '12.0 ms']);
     assert.match(app.readingRows()[1].note, /54%/);
+    assert.match(app.readingRows()[2].note, /14%.*98\.2%/);
     app.organsLive = { first_token: null };
     assert.deepEqual(values(), ['150 tok/s']);
 });

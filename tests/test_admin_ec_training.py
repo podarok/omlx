@@ -351,6 +351,25 @@ def test_first_token_live():
     ec_training._FIRST_TOKEN_BASE.clear()
 
 
+def test_experts_live():
+    """The load of experts a decode cycle, one and two requests counted apart; Clear zeroes it."""
+    def status(one, two, load, routed, read):
+        decode = {"routed": routed, "read": read, "prefetched": 0, "read_ahead": 0, "read_bytes": read * 10,
+                  "host_steps": {"work_ms": {"total": load}}}
+        return [{"streamed_experts": {"decode": decode}, "metrics": {"decode_cycle_ms": load * 4},
+                 "scheduler": {"decode_batches_by_width": {"b1": one, "b2": two}}}]
+
+    assert ec_training.live_experts([{}, {"streamed_experts": None}]) is None
+    live = ec_training.live_experts(status(60, 40, 1200.0, 1000, 20))
+    assert (live["cycles"], live["joint_cycles"], live["load_ms_a_cycle"], live["load_share"]) == (100, 40, 12.0, 0.25)
+    assert live["hit_rate"] == 0.98
+    ec_training.clear_organ_stats(status(60, 40, 1200.0, 1000, 20))
+    assert ec_training.live_experts(status(60, 40, 1200.0, 1000, 20))["load_ms_a_cycle"] is None
+    assert ec_training.live_experts(status(60, 50, 1500.0, 1200, 20))["load_ms_a_cycle"] == 30.0
+    assert ec_training.live_experts(status(10, 0, 50.0, 100, 0))["load_ms_a_cycle"] == 5.0
+    ec_training._EXPERTS_BASE.clear()
+
+
 class _Reply:
     status_code, is_success = 200, True
 
