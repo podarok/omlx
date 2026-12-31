@@ -1,0 +1,144 @@
+/*
+ * The dashboard's cards (docs/web-ui-design.md, "Cards"): a head with a state in words, one figure that answers the
+ * card's question with a meter of its range, rows with bars, a foot. Each card is a container, so it lays itself out
+ * by its own width, wherever the grid puts it.
+ */
+.panel {
+    --meter-track: var(--bg-tertiary);
+    --meter-fill: rgb(var(--text-scale-700));
+    --meter-fill-soft: rgb(var(--text-scale-400));
+    container: panel / inline-size;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid rgb(var(--border-scale-200));
+    border-radius: 1rem;
+    background: rgb(var(--surface-scale-white));
+}
+.panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    min-height: 3.375rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgb(var(--border-scale-200));
+    background: rgb(var(--surface-scale-100));
+}
+.panel__head > svg { width: 1rem; height: 1rem; flex-shrink: 0; color: rgb(var(--text-scale-500)); }
+.panel__name {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgb(var(--text-scale-600));
+}
+.panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.panel__link { font-size: 0.75rem; font-weight: 500; color: rgb(var(--text-scale-500)); white-space: nowrap; }
+.panel__link:hover { color: rgb(var(--text-scale-900)); }
+.panel__panes { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.panel__pane { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; padding: 1rem; }
+.panel__pane + .panel__pane { border-top: 1px solid rgb(var(--border-scale-100)); }
+.panel__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.625rem 1rem;
+    border-top: 1px solid rgb(var(--border-scale-100));
+    background: rgb(var(--surface-scale-50));
+    font-size: 0.75rem;
+    color: rgb(var(--text-scale-500));
+}
+@container panel (min-width: 36rem) {
+    .panel__head, .panel__foot { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .panel__pane { padding: 1.25rem 1.5rem; }
+    .panel__panes--split { grid-template-columns: minmax(13rem, 5fr) minmax(0, 7fr); }
+    .panel__panes--split > .panel__pane + .panel__pane {
+        border-top: 0;
+        border-left: 1px solid rgb(var(--border-scale-100));
+    }
+}
+
+/* A state: a mark and a word, so that color never carries it alone. */
+.panel-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.125rem 0.5625rem;
+    border: 1px solid rgb(var(--border-scale-300));
+    border-radius: 9999px;
+    background: rgb(var(--surface-scale-white));
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: rgb(var(--text-scale-600));
+}
+.panel-state::before { content: "–"; }
+.panel-state--ok { border-color: var(--success-line); background: var(--success-soft); color: var(--success-text); }
+.panel-state--ok::before { content: "✓"; }
+.panel-state--warn { border-color: var(--warning-line); background: var(--warning-soft); color: var(--warning-text); }
+.panel-state--warn::before { content: "!"; }
+.panel-state--bad { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-text); }
+.panel-state--bad::before { content: "×"; }
+.panel-state--busy { border-color: var(--info-line); background: var(--info-soft); color: var(--info-text); }
+.panel-state--busy::before { content: "▸"; }
+
+.panel__label { font-size: 0.75rem; font-weight: 600; color: rgb(var(--text-scale-500)); }
+.panel__figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.375rem;
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--text-scale-900));
+}
+.panel__figure--none { color: rgb(var(--text-scale-400)); }
+.panel__of { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: rgb(var(--text-scale-400)); }
+.panel__note { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: rgb(var(--text-scale-500)); }
+
+/* Set --share, 0 to 1. */
+.meter { position: relative; height: 0.5rem; overflow: hidden; border-radius: 9999px; background: var(--meter-track); }
+.meter--thin { height: 0.375rem; }
+.meter::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: calc(100% * var(--share, 0));
+    border-radius: inherit;
+    background: var(--meter-fill);
+}
+.meter--few::before, .meter-slots--few > span::before {
+    background: repeating-linear-gradient(
+        -45deg, var(--meter-fill-soft) 0 3px, transparent 3px 6px
+    );
+}
+.meter-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.25rem; height: 0.625rem; }
+.meter-slots > span { position: relative; overflow: hidden; border-radius: 3px; background: var(--meter-track); }
+.meter-slots > span::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: calc(100% * var(--share, 0));
+    background: var(--meter-fill);
+}
+.meter-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: rgb(var(--text-scale-400));
+}
+
+.panel-row { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+.panel-row__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 0.625rem; }
+.panel-row__name { font-size: 0.8125rem; font-weight: 600; color: rgb(var(--text-scale-900)); }
+.panel-row__figures { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.4375rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+.panel-row__value { font-size: 0.875rem; font-weight: 700; color: rgb(var(--text-scale-900)); }

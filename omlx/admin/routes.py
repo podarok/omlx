@@ -757,6 +757,7 @@ DASHBOARD_COLUMNS = 24
 DASHBOARD_BLOCK_MIN_W = 6
 DASHBOARD_BLOCK_IDS = (
     "serving_stats",
+    "cortex",
     "usage_history",
     "active_models",
     "cache_observability",

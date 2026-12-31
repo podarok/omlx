@@ -302,12 +302,35 @@ def test_drafter_live():
     a = {"file": "uk.adapter", "rank": 224, "tokens": 1639, "since_unix_ms": 1000,
          "corrected": {"judged": 200, "accepted": 108}, "plain": {"judged": 0, "accepted": 0}}
     live = ec_training.live_drafter([{"draft_adapter": a}])
-    assert live["corrected"] == {"judged": 200, "accepted": 108, "rate": 0.54} and live["plain"]["rate"] is None
+    assert live["corrected"] == {"judged": 200, "accepted": 108, "blocks": None, "rate": 0.54, "in_a_row": None}
+    assert live["plain"]["rate"] is None and live["modules"] == []
     assert (live["file"], live["rank"], live["tokens"]) == ("uk.adapter", 224, 1639)
     ec_training.clear_organ_stats([{"draft_adapter": a}])
     a = {**a, "corrected": {"judged": 210, "accepted": 114}}
-    assert ec_training.live_drafter([{"draft_adapter": a}])["corrected"] == {"judged": 10, "accepted": 6, "rate": 0.6}
+    live = ec_training.live_drafter([{"draft_adapter": a}])["corrected"]
+    assert (live["judged"], live["accepted"], live["rate"]) == (10, 6, 0.6)
     assert ec_training.live_drafter([{"draft_adapter": {**a, "since_unix_ms": 2000}}])["corrected"]["judged"] == 210
+    ec_training._DRAFTER_BASE.clear()
+
+
+def test_drafter_modules_live():
+    """Each module of a draft adapter apart, with how many drafts in a row were right; Clear zeroes them too."""
+    def adapter(uk, other):
+        rows = [dict(zip(("judged", "accepted", "blocks"), n)) for n in (uk, other)]
+        return {"draft_adapter": {
+            "file": "two.adapter", "rank": 224, "tokens": 9, "since_unix_ms": 1000,
+            "corrected": {k: rows[0][k] + rows[1][k] for k in rows[0]},
+            "plain": {"judged": 0, "accepted": 0, "blocks": 0},
+            "modules": [{"name": "uk", "tokens": 4, **rows[0]}, {"name": "", "tokens": 5, **rows[1]}]}}
+
+    first = adapter((100, 60, 40), (0, 0, 0))
+    uk, other = ec_training.live_drafter([first])["modules"]
+    assert (uk["name"], uk["tokens"], uk["rate"], uk["in_a_row"]) == ("uk", 4, 0.6, 1.5)
+    assert (other["name"], other["rate"], other["in_a_row"]) == (None, None, None)
+    ec_training.clear_organ_stats([first])
+    live = ec_training.live_drafter([adapter((110, 68, 44), (20, 15, 5))])
+    assert [m["judged"] for m in live["modules"]] == [10, 20]
+    assert live["modules"][0]["in_a_row"] == 2.0 and live["corrected"]["in_a_row"] == 23 / 9
     ec_training._DRAFTER_BASE.clear()
 
 

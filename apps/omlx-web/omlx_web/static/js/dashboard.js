@@ -119,6 +119,8 @@
         generated_tokens: { label: 'status.stat.generated_tokens', hint: 'status.stat.generated_tokens_hint', field: 'total_completion_tokens' },
     };
     const ORGAN_FIRE_GATE = 0.02;
+    // The tokens a DFlash2 block of Splash drafts for one request alone.
+    const DFLASH2_BLOCK = 6;
     // Static class strings so Tailwind keeps them; indexed by tile count.
     // Phones pair the tiles two per row; wider screens step up to three or four.
     const SERVING_STAT_GRID_CLASSES = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-2 lg:grid-cols-3', 'grid-cols-2 lg:grid-cols-4'];
@@ -2112,6 +2114,7 @@
             hint: { open: false, el: null, text: '', raw: '', style: '' },
             // Live CORTEX organ telemetry from /admin/api/ec-training/organs-live.
             organsLive: null,
+            organsFailed: false,
             _organsLiveTimer: null,
 
             showHint(el, text, raw) {
@@ -4619,15 +4622,64 @@
                 if (v >= 45) return 'text-green-700';
                 return 'text-amber-700';
             },
-            // The draft module (Splash --mtp-adapter): accepted shares of the drafts it corrected and of the others.
-            drafterText(kind) {
-                const d = this.organsLive.drafter[kind];
-                if (d.rate == null) return window.t('status.drafter.none_yet');
-                return window.t('status.drafter.' + kind).replace('{pct}', (100 * d.rate).toFixed(1) + '%');
+            // A number as the UI's language writes it.
+            uiNumber(value, digits = 0) {
+                const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en';
+                return Number(value || 0).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
             },
-            drafterRaw(kind) {
-                const d = this.organsLive.drafter[kind];
-                return Number(d.accepted).toLocaleString() + ' / ' + Number(d.judged).toLocaleString();
+            // The CORTEX block's state in a word; `note` stands in for the figures when there are none.
+            cortexState() {
+                const say = (key, tone = '', note = '') => ({ text: window.t('status.cortex.' + key), tone, note: note && window.t('status.cortex.' + note) });
+                const live = this.organsLive;
+                if (!live) return this.organsFailed ? say('offline', 'panel-state--bad', 'offline_note') : say('loading', '', 'loading_note');
+                if (live.drafter) {
+                    const judged = live.drafter.corrected.judged;
+                    if (!judged) return say('waiting');
+                    return this.draftFew(live.drafter.corrected) ? say('few', 'panel-state--warn') : say('works', 'panel-state--ok');
+                }
+                if (live.organs?.length) return say('works', 'panel-state--ok');
+                const loaded = (this.stats?.active_models?.models || []).some(m => !m.is_loading);
+                return loaded ? say('none', '', 'none_note') : say('no_model', '', 'no_model_note');
+            },
+            // Splash's draft module. A share of fewer judged drafts than this swings by several points.
+            draftFew(counts) { return counts.judged < 200; },
+            draftRaw(counts) {
+                return 'accepted=' + this.uiNumber(counts.accepted) + ' · judged=' + this.uiNumber(counts.judged)
+                    + (counts.blocks == null ? '' : ' · blocks=' + this.uiNumber(counts.blocks));
+            },
+            // How many drafts of a block in a row were right; an engine that does not count blocks has the share alone.
+            draftHead() {
+                const c = this.organsLive.drafter.corrected;
+                const about = c.judged && this.draftFew(c) ? '~' : '';
+                const words = key => ({ label: window.t('status.drafter.' + key), hint: window.t('status.drafter.' + key + '_hint') });
+                if (c.blocks == null) {
+                    return { ...words('share'), value: c.rate, slots: 0, of: '',
+                             text: c.rate == null ? '—' : about + this.uiNumber(100 * c.rate, 1) + '%' };
+                }
+                return { ...words('in_a_row'), value: c.in_a_row, slots: DFLASH2_BLOCK,
+                         text: c.in_a_row == null ? '—' : about + this.uiNumber(c.in_a_row, 1),
+                         of: window.t('status.drafter.of').replace('{n}', DFLASH2_BLOCK) };
+            },
+            draftRows() {
+                const d = this.organsLive.drafter;
+                const all = d.corrected.judged + d.plain.judged;
+                const row = (key, name, hint, counts) => ({
+                    ...counts, key, name, hint: window.t(hint),
+                    rateText: counts.rate == null ? '—' : (this.draftFew(counts) ? '~' : '') + this.uiNumber(100 * counts.rate, 1) + '%',
+                    countText: window.t('status.drafter.count').replace('{n}', this.uiNumber(counts.judged))
+                        .replace('{share}', this.uiNumber(all ? 100 * counts.judged / all : 0) + '%'),
+                });
+                const named = m => {
+                    const key = 'status.drafter.module.' + m.name;
+                    const text = m.name ? window.t(key) : key;
+                    return text === key ? m.name : text;
+                };
+                const modules = d.modules?.length ? d.modules : [{ ...d.corrected }];
+                const rows = modules.map((m, i) => row('module' + i,
+                    named(m) || window.t(modules.length > 1 ? 'status.drafter.module.numbered' : 'status.drafter.module.only').replace('{n}', i + 1),
+                    'status.drafter.module_hint', m));
+                if (d.plain.judged) rows.push(row('plain', window.t('status.drafter.plain'), 'status.drafter.plain_hint', d.plain));
+                return rows;
             },
             organFireRate() {
                 const live = this.organsLive;
@@ -5551,6 +5603,7 @@
                 } catch (err) {
                     this.organsLive = null;
                 }
+                this.organsFailed = !this.organsLive;
             },
 
             startStatsRefresh() {

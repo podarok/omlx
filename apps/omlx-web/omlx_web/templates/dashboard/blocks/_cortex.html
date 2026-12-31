@@ -1,0 +1,97 @@
+<section class="panel" aria-label="{{ t('status.speed.organs') }}">
+    <div class="panel__head">
+        <i data-lucide="zap" aria-hidden="true"></i>
+        {{ ui.static_hint(t('status.speed.organs'), t('status.speed.organs_hint'), 'GET /admin/api/ec-training/organs-live', 'panel__name') }}
+        <span class="panel-state" :class="cortexState().tone" x-text="cortexState().text"></span>
+        <div class="panel__actions">
+            <a href="/admin/training" class="panel__link" title="{{ t('status.organs.training_link_hint') }}">
+                {{ t('status.organs.training_link') }} <span aria-hidden="true">↗</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- The draft module: it changes speed only, so it has no fire gate -->
+    <template x-if="organsLive && organsLive.drafter">
+        <div class="flex-1 flex flex-col">
+            <div class="panel__panes panel__panes--split">
+                <div class="panel__pane">
+                    <div>
+                        {{ ui.hint_term("draftHead().label", "draftHead().hint", "draftRaw(organsLive.drafter.corrected)", 'panel__label') }}
+                        <div class="panel__figure" :class="draftHead().value == null ? 'panel__figure--none' : ''">
+                            <span x-text="draftHead().text"></span>
+                            <span class="panel__of" x-text="draftHead().of"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="meter-slots" aria-hidden="true" x-show="draftHead().slots"
+                             :class="draftFew(organsLive.drafter.corrected) ? 'meter-slots--few' : ''">
+                            <template x-for="i in draftHead().slots" :key="i">
+                                <span :style="{ '--share': Math.min(1, Math.max(0, (draftHead().value || 0) - i + 1)) }"></span>
+                            </template>
+                        </div>
+                        <div class="meter-scale" x-show="draftHead().slots">
+                            <span>{{ t('status.drafter.scale_none') }}</span>
+                            <span x-text="window.t('status.drafter.scale_all').replace('{n}', draftHead().slots)"></span>
+                        </div>
+                    </div>
+                    <p class="panel__note" x-text="window.t('status.drafter.since_clear').replace('{n}', uiNumber(organsLive.drafter.corrected.judged))"></p>
+                </div>
+                <div class="panel__pane">
+                    <div>{{ ui.static_hint(t('status.drafter.by_module'), t('status.drafter.by_module_hint'), '', 'panel__label') }}</div>
+                    <template x-for="row in draftRows()" :key="row.key">
+                        <div class="panel-row">
+                            <div class="panel-row__top">
+                                {{ ui.hint_term('row.name', 'row.hint', 'draftRaw(row)', 'panel-row__name') }}
+                                <span class="panel-row__figures">
+                                    <span class="panel-row__value" x-text="row.rateText"></span>
+                                    <span class="panel__note" x-text="row.countText"></span>
+                                </span>
+                            </div>
+                            <div class="meter meter--thin" aria-hidden="true" :class="draftFew(row) ? 'meter--few' : ''"
+                                 :style="{ '--share': row.rate || 0 }"></div>
+                        </div>
+                    </template>
+                    <p class="panel__note" x-show="draftRows().length > 1">{{ t('status.drafter.not_compared') }}</p>
+                </div>
+            </div>
+            <div class="panel__foot">
+                {{ ui.hint_badge("window.t('status.drafter.badge')", "window.t('status.drafter.badge_hint')", "'bg-blue-50 text-blue-700 border-blue-200'", "'rank=' + organsLive.drafter.rank + ' · tokens=' + organsLive.drafter.tokens + ' · modules=' + (organsLive.drafter.modules || []).length") }}
+                <span class="font-mono break-all" x-text="organsLive.drafter.file"></span>
+            </div>
+        </div>
+    </template>
+
+    <!-- Organs in the engine: fired share against the gate, requests with a fire, each organ and its mode -->
+    <template x-if="organsLive && organsLive.organs && organsLive.organs.length">
+        <div class="panel__panes panel__panes--split">
+            <div class="panel__pane">
+                <div class="panel__figure" :class="organGateClass()">
+                    {{ ui.hint_term('organFireMainText()', "window.t('status.organs.fire_gate_hint')", 'organPositionsRaw()', 'text-left') }}
+                </div>
+                <div class="panel__note">
+                    {{ ui.hint_term('organRequestsSummary()', "window.t('status.organs.requests_hint')", "window.t('status.organs.clear_reset_raw')", 'text-left') }}
+                </div>
+            </div>
+            <div class="panel__pane">
+                <template x-for="o in organsLive.organs" :key="o.run + ':' + o.mode">
+                    <div class="panel-row">
+                        <span class="font-mono text-xs font-medium text-neutral-700 break-all" x-text="o.run"></span>
+                        <div x-show="organsLive.organs.length > 1" class="text-xs tabular-nums" :class="organRowClass(o)">
+                            {{ ui.hint_term('organRowText(o)', "window.t('status.organs.per_organ_hint')", 'organRowRaw(o)', 'text-left') }}
+                        </div>
+                        <div>
+                            {{ ui.hint_badge('organModeText(o.mode)', 'organModeHint(o.mode)', 'organModeBadgeClass(o.mode)', "'mode=' + (o.mode || '') + (o.input ? ' · input=' + o.input : '')", 'hint-badge--wrap') }}
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
+
+    <template x-if="cortexState().note">
+        <div class="panel__pane">
+            <div class="panel__figure panel__figure--none">—</div>
+            <p class="panel__note" x-text="cortexState().note"></p>
+        </div>
+    </template>
+</section>

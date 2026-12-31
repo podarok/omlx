@@ -5,6 +5,7 @@
 
     const BLOCK_IDS = [
         'serving_stats',
+        'cortex',
         'usage_history',
         'active_models',
         'cache_observability',

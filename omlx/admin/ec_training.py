@@ -331,10 +331,19 @@ def live_drafter(statuses: list[dict]) -> dict | None:
     if a is None:
         return None
     base = _DRAFTER_BASE if _DRAFTER_BASE.get("since_unix_ms") == a.get("since_unix_ms") else {}
+
+    def since_clear(now: dict, then: dict) -> dict:
+        # An engine that does not count the blocks of a draft reports none.
+        n = {k: max(0, now[k] - then.get(k, 0)) if k in now else None for k in ("judged", "accepted", "blocks")}
+        return {**n, "rate": n["accepted"] / n["judged"] if n["judged"] else None,
+                "in_a_row": n["accepted"] / n["blocks"] if n["blocks"] else None}
+
     out = {"file": a.get("file"), "rank": a["rank"], "tokens": a.get("tokens")}
     for kind in ("corrected", "plain"):
-        n = {k: max(0, a[kind][k] - base.get(kind, {}).get(k, 0)) for k in ("judged", "accepted")}
-        out[kind] = {**n, "rate": n["accepted"] / n["judged"] if n["judged"] else None}
+        out[kind] = since_clear(a[kind], base.get(kind, {}))
+    modules, before = a.get("modules") or [], base.get("modules") or []
+    out["modules"] = [{"name": m.get("name") or None, "tokens": m.get("tokens"), **since_clear(m, b)}
+                      for m, b in zip(modules, before or [{}] * len(modules))]
     return out
 
 
