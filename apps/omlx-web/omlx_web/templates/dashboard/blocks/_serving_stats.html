@@ -3,9 +3,6 @@
     <div class="panel__head">
         <i data-lucide="gauge" aria-hidden="true"></i>
         {{ ui.static_hint(t('status.speed.panel_label'), t('status.heading_hint'), '', 'panel__name') }}
-        <template x-if="servingSpeed().state">
-            <span class="panel-state" :class="servingSpeed().state?.tone" x-text="servingSpeed().state?.text"></span>
-        </template>
         <div class="panel__actions">
             <div class="segmented segmented--sm">
                 <button type="button" @click="statsScope = 'session'; showClearStatsConfirm = showClearAlltimeConfirm = false"
@@ -24,6 +21,10 @@
             <div class="panel__figure" :class="servingSpeed().value ? '' : 'panel__figure--none'">
                 <span x-text="servingSpeed().text"></span>
                 <span class="panel__of" x-text="uiUnit('tokens_per_second', 'tok/s')"></span>
+                <!-- Beside the figure, where it comes and goes without moving a line -->
+                <template x-if="servingSpeed().state">
+                    <span class="panel-state ml-auto self-center tracking-normal" :class="servingSpeed().state?.tone" x-text="servingSpeed().state?.text"></span>
+                </template>
             </div>
         </div>
         <!-- 0 to 60: under 20 the GPU is busy elsewhere, 50 to 60 is usual -->

@@ -51,10 +51,6 @@
                         </template>
                     </div>
                     <div class="panel__note flex flex-wrap items-center gap-x-1.5">
-                        <span x-show="m.is_loading" class="text-blue-700" x-text="modelLoadText(m)"></span>
-                        <span x-show="!m.is_loading && !requestRows(m).length">
-                            {{ ui.hint_term('modelIdleText(m)', "window.t('status.active_models.idle_hint')", "'TTL'", 'text-left') }} ·
-                        </span>
                         {{ ui.hint_term("(m.is_loading ? window.t('status.active_models.est_prefix') : '') + modelSizeLabel(m)", "window.t('status.active_models.memory_size_hint')", "'~obs'", 'text-left') }}
                     </div>
                 </div>
@@ -65,25 +61,36 @@
                 </button>
             </div>
 
-            <template x-for="row in requestRows(m)" :key="row.id">
-                <div class="panel-item panel-item--sub">
-                    <span class="panel-item__dot" :class="row.dot" aria-hidden="true"></span>
-                    <div class="panel-item__main">
-                        <div class="panel-row__name" x-text="row.title"></div>
-                        <div class="meter meter--thin meter--info my-1.5" x-show="row.share != null" aria-hidden="true" :style="{ '--share': row.share || 0 }"></div>
-                        <div class="panel__note" x-text="row.meta"></div>
-                        <div class="panel__note font-mono opacity-70" x-text="row.id.substring(0, 8)"></div>
+            <!-- Requests come and go every few seconds: the room for two stays, more scroll in it, so nothing below moves. -->
+            <div class="panel-live" tabindex="0" role="region" :aria-label="window.t('status.active_models.active') + ' · ' + m.id">
+                <template x-for="row in requestRows(m)" :key="row.id">
+                    <div class="panel-item panel-item--sub panel-live__row">
+                        <span class="panel-item__dot" :class="row.dot" aria-hidden="true"></span>
+                        <div class="panel-item__main">
+                            <div class="flex items-baseline justify-between gap-2">
+                                <span class="panel-row__name truncate" x-text="row.title"></span>
+                                <span class="panel__note panel-live__id font-mono opacity-70" x-text="row.id.substring(0, 8)"></span>
+                            </div>
+                            <div class="panel__note panel-live__meta" x-text="row.meta" :title="row.meta"></div>
+                            <div class="meter meter--thin meter--info mt-1.5" x-show="row.share != null" aria-hidden="true" :style="{ '--share': row.share || 0 }"></div>
+                        </div>
+                        <button type="button" x-show="m.request_abort && !row.fixed" @click="askAbortRequest(m.id, row.id)" class="panel-button"
+                                :title="window.t('status.active_models.stop_request')" :aria-label="window.t('status.active_models.stop_request') + ' ' + row.id.substring(0, 8)">
+                            <i data-lucide="circle-stop" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    <button type="button" x-show="m.request_abort && !row.fixed" @click="askAbortRequest(m.id, row.id)" class="panel-button"
-                            :title="window.t('status.active_models.stop_request')" :aria-label="window.t('status.active_models.stop_request') + ' ' + row.id.substring(0, 8)">
-                        <i data-lucide="circle-stop" aria-hidden="true"></i>
-                    </button>
+                </template>
+                <div class="panel-live__none panel__note" x-show="!requestRows(m).length">
+                    <span x-show="m.is_loading" class="text-blue-700" x-text="modelLoadText(m)"></span>
+                    <span x-show="!m.is_loading">
+                        {{ ui.hint_term('modelIdleText(m)', "window.t('status.active_models.idle_hint')", "'TTL'", 'text-left') }}
+                    </span>
                 </div>
-            </template>
+            </div>
         </div>
     </template>
 
-    <div class="panel__foot mt-auto">
+    <div class="panel__foot panel__foot--stack mt-auto">
         <span x-text="window.t('status.active_models.active') + ': ' + (stats.active_models?.total_active_requests || 0) + ' · ' + window.t('status.active_models.waiting') + ': ' + (stats.active_models?.total_waiting_requests || 0)"></span>
         <span class="inline-flex flex-wrap items-center gap-1 tabular-nums">
             {{ ui.static_hint(t('status.active_models.avg_window') + ':', t('status.active_models.avg_window_hint')) }}
