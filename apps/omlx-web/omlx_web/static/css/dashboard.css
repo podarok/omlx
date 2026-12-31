@@ -366,8 +366,9 @@
     /* === Badge === */
     /* One shape for every status label. The tone comes from color utilities
        (bg-{tone}-50 text-{tone}-700 border-{tone}-200); :where keeps this rule
-       at zero specificity so those utilities always win. */
-    :where(.badge) {
+       at zero specificity so those utilities always win. A button needs its own
+       element selector, or the preflight reset takes its size and padding. */
+    :where(.badge), button:where(.badge) {
         display: inline-flex;
         align-items: center;
         gap: 0.25rem;
