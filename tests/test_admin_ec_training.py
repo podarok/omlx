@@ -334,6 +334,23 @@ def test_drafter_modules_live():
     ec_training._DRAFTER_BASE.clear()
 
 
+def test_first_token_live():
+    """Reading alone and the wait for memory; Clear zeroes them, a restarted engine counts from its start."""
+    def status(requests, tokens, read, memory):
+        parts = {"own_prefill": read, "claim_wait": memory, "decode": 500.0}
+        return [{"metrics": {"prefill_input_tokens": tokens, "prefill_wall_ms": read,
+                             "ttft_parts_ms": {k: {"total": v, "samples": requests} for k, v in parts.items()}}}]
+
+    assert ec_training.live_first_token([{}, {"metrics": {}}]) is None
+    live = ec_training.live_first_token(status(2, 800, 2000.0, 7500.0))
+    assert live == {"requests": 2, "read_tps": 400.0, "memory_wait_seconds": 3.75, "memory_wait_share": 0.75}
+    ec_training.clear_organ_stats(status(2, 800, 2000.0, 7500.0))
+    assert ec_training.live_first_token(status(2, 800, 2000.0, 7500.0))["read_tps"] is None
+    assert ec_training.live_first_token(status(3, 1300, 3000.0, 7500.0))["read_tps"] == 500.0
+    assert ec_training.live_first_token(status(1, 100, 1000.0, 0.0))["read_tps"] == 100.0
+    ec_training._FIRST_TOKEN_BASE.clear()
+
+
 class _Reply:
     status_code, is_success = 200, True
 

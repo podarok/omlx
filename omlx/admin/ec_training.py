@@ -347,12 +347,46 @@ def live_drafter(statuses: list[dict]) -> dict | None:
     return out
 
 
+# What the time to the first token went to, from the "metrics" of Splash's /status: running totals since its start.
+_FIRST_TOKEN_BASE: dict = {}
+
+
+def _first_token_totals(statuses: list[dict]) -> dict | None:
+    for status in statuses:
+        m = status.get("metrics") or {}
+        parts = m.get("ttft_parts_ms") or {}
+        if parts.get("own_prefill") and parts.get("claim_wait"):
+            return {"requests": parts["own_prefill"]["samples"], "tokens": m.get("prefill_input_tokens", 0),
+                    "read_ms": m.get("prefill_wall_ms", 0.0), "memory_ms": parts["claim_wait"]["total"],
+                    "all_ms": sum(p.get("total", 0.0) for p in parts.values())}
+    return None
+
+
+def live_first_token(statuses: list[dict]) -> dict | None:
+    """The speed of reading prompts alone, and the wait for memory a request, since Clear.
+
+    The server's own avg_prefill_tps divides by the whole time to the first token, waits included.
+    """
+    now = _first_token_totals(statuses)
+    if now is None:
+        return None
+    # Fewer requests than at Clear: the engine started again since.
+    base = _FIRST_TOKEN_BASE if _FIRST_TOKEN_BASE.get("requests", 0) <= now["requests"] else {}
+    n = {k: v - base.get(k, 0) for k, v in now.items()}
+    return {"requests": n["requests"],
+            "read_tps": 1000 * n["tokens"] / n["read_ms"] if n["read_ms"] > 0 else None,
+            "memory_wait_seconds": n["memory_ms"] / n["requests"] / 1000 if n["requests"] else None,
+            "memory_wait_share": n["memory_ms"] / n["all_ms"] if n["all_ms"] > 0 else None}
+
+
 def clear_organ_stats(statuses: list[dict] | None = None) -> None:
     """Zero the dashboard's organ and draft module counters from now on (the dashboard's Clear)."""
     if statuses is None:
         statuses = _engine_statuses()
     _DRAFTER_BASE.clear()
     _DRAFTER_BASE.update(_draft_adapter(statuses) or {})
+    _FIRST_TOKEN_BASE.clear()
+    _FIRST_TOKEN_BASE.update(_first_token_totals(statuses) or {})
     _ORGAN_BASE.clear()
     for status in statuses:
         o = status.get("organs")
@@ -405,7 +439,7 @@ async def organs_live() -> dict:
 
     def read() -> dict:
         statuses = _engine_statuses()
-        return {**live_organs(statuses), "drafter": live_drafter(statuses)}
+        return {**live_organs(statuses), "drafter": live_drafter(statuses), "first_token": live_first_token(statuses)}
 
     return await asyncio.to_thread(read)
 

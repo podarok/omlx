@@ -40,15 +40,16 @@
             </div>
             <p class="panel__note">{{ t('status.speed.token_generation_sub') }}</p>
         </div>
-        <div class="panel-row">
-            <div class="panel-row__top">
-                {{ ui.static_hint(t('status.speed.prompt_processing'), t('status.speed.prompt_processing_hint'), 'avg_prefill_tps', 'panel-row__name') }}
-                <span class="panel-row__figures">
-                    <span class="panel-row__value" x-text="servingSpeed().prefill ? uiNumber(servingSpeed().prefill, 1) + ' ' + uiUnit('tokens_per_second', 'tok/s') : '—'"></span>
-                </span>
+        <template x-for="row in readingRows()" :key="row.key">
+            <div class="panel-row">
+                <div class="panel-row__top">
+                    {{ ui.hint_term('row.name', 'row.hint', "''", 'panel-row__name') }}
+                    <span class="panel-row__figures"><span class="panel-row__value" x-text="row.value"></span></span>
+                </div>
+                <div class="meter meter--thin" x-show="row.share != null" aria-hidden="true" :style="{ '--share': row.share || 0 }"></div>
+                <p class="panel__note" x-text="row.note"></p>
             </div>
-            <p class="panel__note">{{ t('status.speed.prompt_processing_sub') }}</p>
-        </div>
+        </template>
     </div>
 
     <!-- The figures and their order come from the dashboard layout -->

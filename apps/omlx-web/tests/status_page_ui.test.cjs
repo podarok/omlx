@@ -41,7 +41,19 @@ test('a speed gets a word only where one is known to fit', () => {
     assert.deepEqual([word(0), word(14), word(41.5), word(55)], [null, 'GPU busy', null, 'Normal']);
 });
 
-test('each request has a row, and an uncounted prompt has no share', () => {
+test('reading a prompt and waiting for memory are told apart', () => {
+    const { app } = make('en');
+    const values = () => Array.from(app.readingRows(), r => r.value);
+    app.stats.avg_prefill_tps = 150.3;
+    assert.deepEqual(values(), ['—', '—']);
+    app.organsLive = { first_token: { read_tps: 432.6, memory_wait_seconds: 5.03, memory_wait_share: 0.54 } };
+    assert.deepEqual(values(), ['433 tok/s', '5.0s']);
+    assert.match(app.readingRows()[1].note, /54%/);
+    app.organsLive = { first_token: null };
+    assert.deepEqual(values(), ['150 tok/s']);
+});
+
+test('each request has a row,and an uncounted prompt has no share', () => {
     const { app } = make('en');
     const rows = app.requestRows({
         prefilling: [{ request_id: 'a', processed: 30, total: 120, speed: 310, elapsed: 5, eta: 9 }, { request_id: 'b', processed: 0, total: 0, elapsed: 2 }],

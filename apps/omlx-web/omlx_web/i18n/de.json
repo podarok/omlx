@@ -2962,7 +2962,7 @@
   "status.stat.cached_tokens_hint": "Prompt tokens whose KV state was reused from cache instead of recomputed. Higher saves time and GPU work.",
   "status.stat.cache_efficiency_hint": "Share of prompt tokens served from cache instead of recomputed (cached / total prefill). Above 90% is good for the agent queues.",
   "status.stat.generated_tokens_hint": "Total new output tokens produced by the model across all responses.",
-  "status.speed.prompt_processing_hint": "Speed of reading uncached prompt tokens before the first reply token appears. Higher is faster; depends on prompt length and model size.",
+  "status.speed.prompt_processing_hint": "How fast the model reads the part of a prompt that was not in the cache. Waiting is not in this figure.",
   "status.speed.prompt_processing_sub": "Only the part that was not in the cache",
   "status.speed.token_generation_hint": "Decode speed while writing the reply. About 50–60 tok/s is normal for this model on this Mac; below 20 means something else is using the GPU.",
   "status.speed.token_generation_sub": "50–60 is usual; under 20 the GPU is busy with something else",
@@ -3207,5 +3207,9 @@
   "status.runtime_cache.paths": "Folders and notes",
   "usage.hour_peak": "busiest hour {n}",
   "usage.trend_short": "Sum",
-  "logs.options": "More options"
+  "logs.options": "More options",
+  "status.speed.prompt_processing_all": "All the time to the first token, waits included",
+  "status.speed.memory_wait": "Wait for memory",
+  "status.speed.memory_wait_hint": "How long a request waits, on average, until there is free memory for it. It grows when two long conversations run at once.",
+  "status.speed.memory_wait_sub": "A request on average · {share}% of the time to the first token"
 }
